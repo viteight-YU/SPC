@@ -1,2041 +1,1588 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>豬場每日死汰登錄與育成率儀表板</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-    html, body {
-      width: 100%;
-      max-width: 100%;
-      overflow-x: hidden;
-      margin: 0;
-      padding: 0;
-      font-family: 'Inter', 'Noto Sans TC', sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
-      -webkit-tap-highlight-color: transparent;
-    }
-    button, select, input {
-      touch-action: manipulation;
-    }
-    input[type='number']::-webkit-inner-spin-button,
-    input[type='number']::-webkit-outer-spin-button {
-      -webkit-appearance: none;
-      margin: 0;
-    }
-    input[type='number'] {
-      -moz-appearance: textfield;
-    }
-    /* 1.5σ 黃燈區 / 3.0σ 紅燈區 整列反色樣式 */
-    .row-normal {
-      background-color: #ffffff;
-      border-left: 5px solid transparent;
-    }
-    .row-normal:hover {
-      background-color: #f8fafc;
-    }
-    .row-yellow {
-      background-color: #fef08a !important;
-      border-left: 6px solid #d97706 !important;
-    }
-    .row-red {
-      background-color: #fecaca !important;
-      border-left: 6px solid #dc2626 !important;
-    }
-    /* 底部安全區域內距 */
-    .safe-bottom-bar {
-      padding-bottom: calc(8px + env(safe-area-inset-bottom));
-    }
-    @media print {
-      body {
-        background: #ffffff !important;
-        color: #000000 !important;
-        font-size: 10pt;
-      }
-      .no-print {
-        display: none !important;
-      }
-      .print-only {
-        display: block !important;
-      }
-      .print-card {
-        border: 1px solid #000000 !important;
-        box-shadow: none !important;
-        background: #ffffff !important;
-      }
-      table {
-        width: 100% !important;
-        border-collapse: collapse !important;
-      }
-      th, td {
-        border: 1px solid #000000 !important;
-        color: #000000 !important;
-        background: #ffffff !important;
-        padding: 4px 6px !important;
-      }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>豬場現場每日異動登錄（員工端）</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #cbd5e1;
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --yellow-bg: #fef08a;
+    --yellow-border: #eab308;
+    --yellow-text: #854d0e;
+    --red-bg: #fecaca;
+    --red-border: #ef4444;
+    --red-text: #991b1b;
+    --green-bg: #dcfce7;
+    --green-text: #166534;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    width: 100%;
+    overflow-x: hidden;
+  }
+  /* 極簡單行頂部列，最大化下方操作區 */
+  .topbar {
+    background: #0f172a;
+    color: #fff;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .topbar-title {
+    font-size: 15px;
+    font-weight: 800;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .sync-pill {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #94a3b8;
+    border: 1px solid #334155;
+  }
+  .sync-pill.offline { background: #78350f; color: #fde68a; border-color: #f59e0b; }
+  .sync-pill.online { background: #064e3b; color: #6ee7b7; border-color: #10b981; }
+
+  .nav-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .nav-btn {
+    border: none;
+    background: #1e293b;
+    color: #cbd5e1;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .nav-btn.active {
+    background: #14b8a6;
+    color: #042f2e;
+  }
+
+  /* 控制工具條（段別切換、日期、人員、新入舍） */
+  .control-strip {
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .row-flex {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .stage-btn {
+    flex: 1;
+    padding: 9px 6px;
+    border-radius: 8px;
+    border: 2px solid var(--border);
+    background: #f8fafc;
+    font-size: 15px;
+    font-weight: 800;
+    color: #475569;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .stage-btn.active-nursery {
+    background: #0f766e;
+    border-color: #0f766e;
+    color: #fff;
+  }
+  .stage-btn.active-finisher {
+    background: #b45309;
+    border-color: #b45309;
+    color: #fff;
+  }
+  .btn-new-batch {
+    padding: 9px 10px;
+    border-radius: 8px;
+    border: none;
+    background: #2563eb;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  select, input[type="date"], input[type="text"], input[type="number"] {
+    height: 38px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 0 8px;
+    font-size: 14px;
+    font-weight: 600;
+    background: #fff;
+    color: var(--text);
+  }
+  .staff-box {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+  }
+  .staff-box select { flex: 1; min-width: 0; }
+  .staff-box input[type="date"] { width: 132px; flex-shrink: 0; }
+
+  .new-staff-bar {
+    display: flex;
+    gap: 6px;
+    background: #f0fdfa;
+    padding: 6px;
+    border-radius: 8px;
+    border: 1px dashed #0d9488;
+  }
+  .new-staff-bar input { flex: 1; }
+  .btn-sm {
+    height: 38px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .btn-teal { background: #0f766e; color: #fff; }
+  .btn-gray { background: #e2e8f0; color: #334155; }
+
+  /* 巡檢確認進度條 */
+  .progress-bar-wrap {
+    background: #e2e8f0;
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+  }
+  .btn-confirm-all {
+    background: #fff;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* 棟舍卡片清單（滿版單欄，零左右捲動） */
+  .barn-list {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+  .barn-card {
+    background: var(--card);
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 10px;
+    width: 100%;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  /* 超過 1.5σ 反黃 */
+  .barn-card.warn-yellow {
+    background: var(--yellow-bg) !important;
+    border-color: var(--yellow-border) !important;
+  }
+  /* 超過 3.0σ 反紅 */
+  .barn-card.warn-red {
+    background: var(--red-bg) !important;
+    border-color: var(--red-border) !important;
+    animation: pulseRed 1.5s infinite;
+  }
+  @keyframes pulseRed {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+    50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); }
+  }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .barn-name-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .barn-title {
+    font-size: 18px;
+    font-weight: 900;
+    color: #0f172a;
+  }
+  .age-select {
+    height: 30px;
+    font-size: 13px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.85);
+  }
+  .head-badge {
+    font-size: 12px;
+    font-weight: 700;
+    background: rgba(15, 23, 42, 0.08);
+    padding: 3px 7px;
+    border-radius: 6px;
+  }
+  .status-badge {
+    font-size: 12px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .badge-ok { background: var(--green-bg); color: var(--green-text); }
+  .badge-yellow { background: #eab308; color: #fff; }
+  .badge-red { background: #dc2626; color: #fff; }
+
+  /* 死亡頭數大按鈕輸入列 */
+  .death-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(255,255,255,0.7);
+    padding: 6px 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(0,0,0,0.08);
+  }
+  .death-info {
+    display: flex;
+    flex-direction: column;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .step-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    border: none;
+    font-size: 22px;
+    font-weight: 900;
+    cursor: pointer;
+    touch-action: manipulation;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step-minus { background: #e2e8f0; color: #0f172a; }
+  .step-plus { background: #0f172a; color: #fff; }
+  .death-input {
+    width: 64px;
+    height: 44px;
+    text-align: center;
+    font-size: 20px;
+    font-weight: 900;
+    border: 2px solid #94a3b8;
+    border-radius: 10px;
+    padding: 0;
+  }
+
+  /* 卡片底部快捷異動按鈕（留級、入肉豬/出售、出清、今日0死確認） */
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .act-btn {
+    flex: 1;
+    min-width: 72px;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    color: #334155;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .act-btn.checked-zero {
+    background: #dcfce7;
+    border-color: #22c55e;
+    color: #15803d;
+  }
+  .act-btn.clear-btn {
+    background: #fff1f2;
+    border-color: #fda4af;
+    color: #be123c;
+  }
+
+  /* 底部固定儲存列 */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    display: flex;
+    gap: 8px;
+    z-index: 40;
+    box-shadow: 0 -2px 10px rgba(0,0,0,0.06);
+  }
+  .submit-btn {
+    flex: 1;
+    height: 46px;
+    border: none;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 900;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .retry-btn {
+    height: 46px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 10px;
+    background: #f59e0b;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    display: none;
+  }
+
+  /* 員工成就感儀表板（滿版寬度） */
+  .dash-wrap {
+    padding: 10px;
+    width: 100%;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+    width: 100%;
+  }
+  .kpi-box {
+    background: #fff;
+    border-radius: 12px;
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .kpi-val { font-size: 24px; font-weight: 900; margin-top: 4px; color: #0f172a; }
+  .rank-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 8px;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .prog-track {
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 6px;
+  }
+  .prog-fill { height: 100%; border-radius: 999px; }
+
+  /* Modal 彈窗 */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.65);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet {
+    background: #fff;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    border-radius: 18px 18px 0 0;
+    padding: 16px;
+  }
+  .modal-title {
+    font-size: 18px;
+    font-weight: 900;
+    margin: 0 0 12px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+  .form-group input, .form-group select { width: 100%; }
+  .balance-box {
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    display: flex;
+    justify-content: space-between;
+  }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    z-index: 90;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    display: none;
+    white-space: nowrap;
+  }
+</style>
 </head>
-<body class="min-h-screen flex flex-col pb-20 sm:pb-24">
+<body>
 
-  <!-- 極簡緊湊型頂部導覽列（手機端單行省空間，不佔用捲動高度） -->
-  <header class="bg-slate-900 text-white shadow no-print w-full">
-    <div class="w-full px-2 sm:px-4 py-1.5 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
-      <!-- 標題列：手機端極簡單行 -->
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <span class="text-lg sm:text-2xl leading-none">🐷</span>
-          <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">豬場每日死汰與育成率系統</h1>
-          <span class="hidden md:inline-block text-xs text-slate-400 ml-1">（1.5σ 反黃 / 3.0σ 反紅）</span>
-        </div>
-        <div id="syncBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 font-bold whitespace-nowrap">
-          ⚪ 本地儲存
-        </div>
-      </div>
+<div class="topbar">
+  <div class="topbar-title">
+    🐷 現場日誌
+    <span id="syncStatus" class="sync-pill">本地暫存</span>
+  </div>
+  <div class="nav-tabs">
+    <button type="button" class="nav-btn active" data-tab="input">📝 每日登錄</button>
+    <button type="button" class="nav-btn" data-tab="board">🏆 育成率看板</button>
+  </div>
+</div>
 
-      <!-- 四大分頁按鈕：手機端 4 格等寬單排，零捲動一眼切換 -->
-      <nav class="grid grid-cols-4 lg:flex items-center gap-1 sm:gap-1.5 w-full lg:w-auto" id="mainNavTabs">
-        <button type="button" data-action="switch-tab" data-tab="entry" id="tab-entry"
-          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-extrabold bg-emerald-600 text-white shadow text-center truncate cursor-pointer">
-          📝 每日登錄
-        </button>
-        <button type="button" data-action="switch-tab" data-tab="dashboard" id="tab-dashboard"
-          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer">
-          📊 育成儀表板
-        </button>
-        <button type="button" data-action="switch-tab" data-tab="matrix" id="tab-matrix"
-          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer">
-          📋 週齡閥值
-        </button>
-        <button type="button" data-action="switch-tab" data-tab="settings" id="tab-settings"
-          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer">
-          ⚙️ Google串接
-        </button>
-      </nav>
+<!-- 分頁 1：員工現場輸入 -->
+<div id="tab-input">
+  <div class="control-strip">
+    <div class="row-flex">
+      <button type="button" id="btnStageNursery" class="stage-btn active-nursery" data-stage="nursery">保育段</button>
+      <button type="button" id="btnStageFinisher" class="stage-btn" data-stage="finisher">肉豬段</button>
+      <button type="button" id="btnOpenNewBatch" class="btn-new-batch">＋新入舍</button>
     </div>
-  </header>
 
-  <!-- 訊息提示 Toast 容器 -->
-  <div id="toastContainer" class="fixed top-12 right-2 left-2 sm:left-auto sm:right-4 z-50 flex flex-col gap-1.5 sm:max-w-sm pointer-events-none"></div>
+    <div class="staff-box">
+      <select id="staffSelect"></select>
+      <input type="date" id="reportDate">
+    </div>
 
-  <!-- 主內容區：100% 滿版寬度 -->
-  <main class="flex-1 w-full px-0 sm:px-3 pt-1.5 sm:pt-3">
+    <!-- 首次填報新增人員姓名區 -->
+    <div id="newStaffBox" class="new-staff-bar">
+      <input type="text" id="newStaffInput" placeholder="第一次填報請輸入您的姓名...">
+      <button type="button" id="btnAddStaff" class="btn-sm btn-teal">確定新增</button>
+      <button type="button" id="btnCancelStaff" class="btn-sm btn-gray hidden">取消</button>
+    </div>
+  </div>
 
-    <!-- =================================================================== -->
-    <!-- 分頁 1：每日死汰登錄                                                 -->
-    <!-- =================================================================== -->
-    <section id="view-entry" class="w-full space-y-2 sm:space-y-3">
-      <!-- 緊湊控制參數列（隨頁面捲動，不鎖死在螢幕上方） -->
-      <div class="bg-white sm:rounded-xl shadow-sm border-y sm:border border-slate-200 p-2 sm:p-3.5 w-full">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
-          <!-- 1. 紀錄日期 -->
-          <div>
-            <label for="logDateInput" class="block text-[11px] font-extrabold text-slate-500 mb-0.5">1. 紀錄日期</label>
-            <input type="date" id="logDateInput"
-              class="w-full px-2 py-1.5 sm:py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
-          </div>
+  <div class="progress-bar-wrap">
+    <span id="checkProgressText">今日巡檢確認：0 / 0 棟</span>
+    <button type="button" id="btnConfirmAllZero" class="btn-confirm-all">✔ 其餘棟舍今日 0 死亡</button>
+  </div>
 
-          <!-- 2. 現場填報人員（無預設，首次填報自行新增並記憶） -->
-          <div>
-            <label for="reporterSelect" class="block text-[11px] font-extrabold text-slate-500 mb-0.5">2. 填報人員</label>
-            <div class="flex gap-1">
-              <select id="reporterSelect"
-                class="flex-1 min-w-0 px-2 py-1.5 sm:py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
-                <option value="">-- 請先新增 --</option>
-                <option value="__ADD_NEW__">➕ 新增人員...</option>
-              </select>
-              <button type="button" data-action="open-add-reporter"
-                class="px-2 py-1.5 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-[11px] sm:text-xs font-extrabold text-emerald-700 whitespace-nowrap cursor-pointer">
-                ➕新增
-              </button>
-            </div>
-          </div>
+  <div id="barnList" class="barn-list"></div>
 
-          <!-- 首次或新增人員展開輸入列（手機端自動跨滿 2 欄好輸入） -->
-          <div id="newReporterBox" class="col-span-2 lg:col-span-4 flex gap-1.5 bg-emerald-50/80 p-1.5 rounded-lg border border-emerald-200">
-            <input type="text" id="newReporterInput" placeholder="請輸入您的姓名（首次填寫新增後即自動列入下拉名單）"
-              class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-emerald-500 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none" />
-            <button type="button" data-action="confirm-add-reporter"
-              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold whitespace-nowrap shadow-sm cursor-pointer">
-              確定新增
-            </button>
-          </div>
+  <div class="bottom-bar">
+    <button type="button" id="btnRetrySync" class="retry-btn">🔄 重傳暫存 (<span id="queueCount">0</span>)</button>
+    <button type="button" id="btnSaveDaily" class="submit-btn">💾 儲存今日異動並上傳</button>
+  </div>
+</div>
 
-          <!-- 3. 飼養階段切換 -->
-          <div class="col-span-2 sm:col-span-1">
-            <label class="block text-[11px] font-extrabold text-slate-500 mb-0.5">3. 選擇階段</label>
-            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-              <button type="button" data-action="set-stage" data-stage="保育段" id="btnStageNursery"
-                class="py-1.5 px-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white shadow-sm cursor-pointer">
-                保育段 (5~15周)
-              </button>
-              <button type="button" data-action="set-stage" data-stage="肉豬段" id="btnStageFinisher"
-                class="py-1.5 px-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
-                肉豬段 (13~35周)
-              </button>
-            </div>
-          </div>
+<!-- 分頁 2：員工育成率成就看板 -->
+<div id="tab-board" class="dash-wrap hidden">
+  <div class="row-flex" style="margin-bottom:10px;">
+    <button type="button" class="stage-btn active-nursery" id="boardStageNursery" data-bstage="nursery">保育段成績</button>
+    <button type="button" class="stage-btn" id="boardStageFinisher" data-bstage="finisher">肉豬段成績</button>
+  </div>
+  <div class="kpi-grid" id="empKpiGrid"></div>
+  <div style="font-size:13px;font-weight:800;color:#475569;margin-bottom:8px;">📊 各棟即時育成率表現（依育成率高至低排序）</div>
+  <div id="empRankList"></div>
+</div>
 
-          <!-- 4. 閥值比對基準 -->
-          <div class="col-span-2 sm:col-span-1">
-            <label for="evalModeSelect" class="block text-[11px] font-extrabold text-slate-500 mb-0.5">4. 閥值比對基準</label>
-            <select id="evalModeSelect"
-              class="w-full px-2 py-1.5 sm:py-2 rounded-lg border border-slate-300 font-bold text-xs text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
-              <option value="weekly">本週累計死亡率 % vs 該周閥值 %</option>
-              <option value="daily">單日死亡頭數 vs 單日等效頭數 (÷7)</option>
-            </select>
-          </div>
-        </div>
+<!-- Modal 1：日常異動（保育：留級移棟 / 入肉豬；肉豬：出售頭數 / 留級移棟） -->
+<div id="modalMove" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="moveModalTitle">棟舍頭數異動</span>
+      <button type="button" class="btn-sm btn-gray" data-close-modal="modalMove">✕</button>
+    </div>
+    <div id="moveModalBody"></div>
+  </div>
+</div>
 
-        <!-- 精簡燈號圖例與快捷工具 -->
-        <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="px-1.5 py-0.5 rounded bg-yellow-200 text-yellow-900 border border-yellow-400 font-extrabold">⚠️ &gt;1.5σ 反黃</span>
-            <span class="px-1.5 py-0.5 rounded bg-red-200 text-red-900 border border-red-400 font-extrabold">🚨 &gt;3.0σ 反紅</span>
-            <span id="isoWeekBadge" class="text-slate-500 font-semibold hidden sm:inline">本週：--</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button type="button" data-action="fill-zeros"
-              class="px-2.5 py-1 rounded-md bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold cursor-pointer">
-              空白欄補 0
-            </button>
-            <button type="button" data-action="clear-inputs"
-              class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 font-bold cursor-pointer">
-              清空
-            </button>
-          </div>
-        </div>
-      </div>
+<!-- Modal 2：出清前剩餘頭數去向結算（強制分配完畢才能歸零） -->
+<div id="modalClear" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="clearModalTitle">🧹 棟舍出清去向結算</span>
+      <button type="button" class="btn-sm btn-gray" data-close-modal="modalClear">✕</button>
+    </div>
+    <div id="clearModalBody"></div>
+  </div>
+</div>
 
-      <!-- 各棟舍死亡頭數輸入區：100% 滿版（手機端雙行卡片列免橫向捲動；電腦端完整表格） -->
-      <div class="bg-white sm:rounded-xl shadow-sm border-y sm:border border-slate-200 overflow-hidden w-full">
-        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h2 id="entryTableTitle" class="font-extrabold text-slate-800 text-xs sm:text-sm">保育段在養棟舍（共 22 棟）</h2>
-          <span class="text-[11px] text-slate-500">直接按 ＋ / − 或輸入頭數</span>
-        </div>
+<!-- Modal 3：新入舍棟舍編號及頭數輸入 -->
+<div id="modalNewBatch" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="newBatchTitle">🐷 新入舍批次登錄</span>
+      <button type="button" class="btn-sm btn-gray" data-close-modal="modalNewBatch">✕</button>
+    </div>
+    <div class="form-group">
+      <label>階段別</label>
+      <select id="nbStage">
+        <option value="nursery">保育段</option>
+        <option value="finisher">肉豬段</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>入舍棟舍編號（例如：7-2B 或 25棟）</label>
+      <input type="text" id="nbBarn" placeholder="請輸入棟舍編號">
+    </div>
+    <div class="form-group">
+      <label>入舍總頭數</label>
+      <input type="number" id="nbHead" min="1" placeholder="例如：860">
+    </div>
+    <div class="form-group">
+      <label>入舍日期</label>
+      <input type="date" id="nbInDate">
+    </div>
+    <div class="form-group">
+      <label>出生日期（系統將自動推算當前週齡）</label>
+      <input type="date" id="nbBirthDate">
+    </div>
+    <button type="button" id="btnConfirmNewBatch" class="submit-btn" style="width:100%;margin-top:6px;">✔ 確認建立新入舍批次</button>
+  </div>
+</div>
 
-        <!-- 手機端滿版緊湊卡片清單（md 以下顯示，100% 寬度免左右捲動） -->
-        <div id="mobileEntryList" class="md:hidden divide-y divide-slate-200 w-full">
-          <!-- JavaScript 動態渲染 -->
-        </div>
+<div id="toast" class="toast"></div>
 
-        <!-- 桌面端完整表格（md 以上顯示） -->
-        <div class="hidden md:block overflow-x-auto w-full">
-          <table id="entryTable" class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-slate-100 text-slate-600 text-xs font-extrabold uppercase border-b border-slate-200">
-                <th class="py-2.5 px-3">棟舍 / 入豬日</th>
-                <th class="py-2.5 px-2 text-center">目前週齡</th>
-                <th class="py-2.5 px-2 text-right">初始 / 在養</th>
-                <th class="py-2.5 px-3">該周閥值 (黃燈1.5σ / 紅燈3σ)</th>
-                <th class="py-2.5 px-3 text-center">今日死亡頭數</th>
-                <th class="py-2.5 px-3">本週死亡率 &amp; 預警燈號</th>
-                <th class="py-2.5 px-3">備註 (選填)</th>
-              </tr>
-            </thead>
-            <tbody id="desktopEntryTableBody" class="divide-y divide-slate-200 text-sm">
-              <!-- JavaScript 動態渲染 -->
-            </tbody>
-          </table>
-        </div>
-      </div>
+<script>
 
-      <!-- 近期登錄歷史紀錄 -->
-      <div class="bg-white sm:rounded-xl shadow-sm border-y sm:border border-slate-200 p-2.5 sm:p-4 w-full">
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="font-extrabold text-slate-800 text-xs sm:text-sm">🕒 近期登錄歷史紀錄（自動計入育成率）</h3>
-          <span id="historyCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0 筆</span>
-        </div>
-        <div class="overflow-x-auto max-h-56 w-full">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200 whitespace-nowrap">
-                <th class="py-1.5 px-2">日期</th>
-                <th class="py-1.5 px-2">棟舍</th>
-                <th class="py-1.5 px-2">週齡</th>
-                <th class="py-1.5 px-2 text-right">死亡</th>
-                <th class="py-1.5 px-2">當週%</th>
-                <th class="py-1.5 px-2">狀態</th>
-                <th class="py-1.5 px-2">人員</th>
-                <th class="py-1.5 px-2">雲端</th>
-                <th class="py-1.5 px-2 text-right">操作</th>
-              </tr>
-            </thead>
-            <tbody id="historyTableBody" class="divide-y divide-slate-100 whitespace-nowrap">
-              <!-- JavaScript 動態渲染 -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+// ==========================================
+// 1. 內建完整兩張「棟舍 × 週齡」1.5σ(黃燈) / 3.0σ(紅燈) 死亡率閥值表 (%)
+// ==========================================
+const DEFAULT_NURSERY_THRESHOLDS = {
+  "7-1A":  {5:[0.27,0.38],6:[0.87,1.39],7:[2.03,3.13],8:[1.98,2.94],9:[3.28,5.03],10:[0.99,1.51],11:[1.00,1.46],12:[1.20,1.90],13:[0.74,1.17],14:[0.58,0.92],15:[0.10,0.15]},
+  "7-1B":  {5:[0.55,0.81],6:[1.34,2.03],7:[1.74,2.62],8:[3.34,5.00],9:[2.62,4.01],10:[1.10,1.63],11:[0.55,0.81],12:[0.58,0.93],13:[1.09,1.74],14:[0.73,1.16],15:[0.15,0.23]},
+  "7-2A":  {5:[0.29,0.47],6:[2.33,3.72],7:[2.99,4.65],8:[5.52,8.66],9:[2.53,3.84],10:[1.19,1.80],11:[0.99,1.51],12:[0.84,1.28],13:[0.83,1.31],14:[0.44,0.70],15:[0.17,0.26]},
+  "7-2B":  {5:[1.28,1.98],6:[1.89,3.02],7:[2.37,3.63],8:[1.92,2.70],9:[2.22,3.31],10:[0.87,1.31],11:[0.87,1.31],12:[0.52,0.70],13:[0.23,0.32],14:[0.00,0.00],15:[0.12,0.12]},
+  "7-3A":  {5:[1.05,1.66],6:[1.45,2.33],7:[1.31,1.92],8:[2.65,3.95],9:[2.35,3.49],10:[0.70,1.05],11:[0.51,0.81],12:[0.87,1.40],13:[0.73,1.16],14:[0.29,0.47],15:[0.15,0.23]},
+  "7-3B":  {5:[0.22,0.35],6:[1.02,1.63],7:[2.01,3.14],8:[1.83,2.79],9:[2.41,3.72],10:[1.08,1.69],11:[0.73,1.16],12:[0.99,1.51],13:[0.86,1.25],14:[0.83,1.31],15:[0.00,0.00]},
+  "7-4A":  {5:[0.00,0.00],6:[0.93,1.46],7:[1.60,2.38],8:[2.73,4.13],9:[3.00,4.49],10:[1.22,1.92],11:[0.41,0.59],12:[0.58,0.93],13:[0.58,0.93],14:[0.69,1.03],15:[0.18,0.26]},
+  "7-4B":  {5:[1.31,2.09],6:[0.84,1.28],7:[3.08,4.83],8:[1.83,2.61],9:[1.98,3.02],10:[0.96,1.40],11:[0.64,0.99],12:[0.49,0.76],13:[0.36,0.58],14:[0.51,0.81],15:[0.00,0.00]},
+  "7-5A":  {5:[0.52,0.78],6:[2.22,3.49],7:[2.97,4.53],8:[2.02,3.02],9:[1.25,1.86],10:[1.28,1.98],11:[0.45,0.67],12:[0.44,0.70],13:[0.87,1.40],14:[0.58,0.93],15:[0.00,0.00]},
+  "7-5B":  {5:[0.36,0.58],6:[2.51,3.95],7:[1.61,2.44],8:[2.15,3.11],9:[2.46,3.81],10:[1.28,1.98],11:[0.70,1.05],12:[1.80,2.85],13:[0.29,0.47],14:[0.67,1.02],15:[0.00,0.00]},
+  "7-6A":  {5:[0.58,0.93],6:[1.64,2.63],7:[2.19,3.46],8:[1.63,2.50],9:[0.93,1.37],10:[1.03,1.60],11:[0.87,1.40],12:[1.02,1.63],13:[0.55,0.81],14:[0.00,0.00],15:[0.52,0.78]},
+  "7-6B":  {5:[0.58,0.93],6:[1.10,1.72],7:[1.63,2.48],8:[1.99,3.08],9:[2.09,3.23],10:[1.32,2.06],11:[0.70,1.05],12:[0.41,0.58],13:[0.44,0.70],14:[0.87,1.40],15:[0.64,0.90]},
+  "7-7A":  {5:[1.16,1.86],6:[1.74,2.78],7:[2.49,3.66],8:[1.40,2.09],9:[1.72,2.67],10:[0.55,0.81],11:[0.58,0.93],12:[1.02,1.63],13:[0.36,0.58],14:[0.93,1.45],15:[0.00,0.00]},
+  "7-7B":  {5:[1.07,1.67],6:[2.19,3.46],7:[1.29,1.95],8:[1.98,3.02],9:[2.05,3.23],10:[1.24,1.98],11:[1.02,1.63],12:[0.80,1.28],13:[0.29,0.47],14:[0.29,0.47],15:[0.00,0.00]},
+  "7-8A":  {5:[0.29,0.47],6:[1.26,2.00],7:[1.22,1.74],8:[1.83,2.79],9:[1.05,1.57],10:[0.84,1.28],11:[0.83,1.31],12:[0.58,0.93],13:[0.41,0.58],14:[0.58,0.93],15:[0.00,0.00]},
+  "7-8B":  {5:[0.73,1.16],6:[1.60,2.56],7:[1.40,2.09],8:[2.24,3.37],9:[0.87,1.22],10:[0.74,1.05],11:[0.41,0.58],12:[0.70,1.05],13:[0.65,1.05],14:[0.47,0.73],15:[1.40,2.09]},
+  "7-9A":  {5:[0.51,0.81],6:[1.16,1.86],7:[3.02,4.59],8:[2.62,3.84],9:[1.48,2.09],10:[1.37,2.15],11:[1.74,2.79],12:[1.22,1.92],13:[1.25,1.95],14:[0.44,0.70],15:[0.29,0.47]},
+  "7-9B":  {5:[0.90,1.42],6:[0.78,1.22],7:[2.65,4.13],8:[4.13,6.40],9:[2.27,3.31],10:[0.87,1.22],11:[1.34,2.03],12:[1.51,2.38],13:[1.16,1.86],14:[0.00,0.00],15:[0.23,0.23]},
+  "7-10A": {5:[0.94,1.51],6:[1.22,1.92],7:[1.31,1.92],8:[2.79,4.36],9:[1.45,2.15],10:[1.57,2.44],11:[1.42,2.21],12:[0.84,1.28],13:[0.58,0.93],14:[0.44,0.70],15:[0.29,0.47]},
+  "7-10B": {5:[0.44,0.70],6:[1.13,1.74],7:[1.66,2.44],8:[1.42,2.03],9:[1.60,2.38],10:[1.25,1.86],11:[1.48,2.27],12:[1.08,1.69],13:[0.73,1.16],14:[0.29,0.47],15:[0.44,0.70]},
+  "7-11":  {5:[0.31,0.44],6:[1.06,1.63],7:[1.82,2.73],8:[1.08,1.51],9:[2.06,3.20],10:[0.74,1.05],11:[1.50,2.24],12:[1.53,2.44],13:[0.29,0.47],14:[0.70,0.70],15:[0.50,0.80]},
+  "7-11A": {5:[0.17,0.26],6:[0.70,1.05],7:[1.16,1.51],8:[3.20,4.77],9:[1.80,2.67],10:[0.99,1.51],11:[0.87,1.40],12:[0.29,0.47],13:[1.02,1.63],14:[0.44,0.70],15:[0.60,0.90]},
+  "16":    {5:[0.34,0.54],6:[0.90,1.44],7:[1.35,2.09],8:[1.37,1.85],9:[2.92,4.50],10:[0.69,0.92],11:[1.05,1.55],12:[0.53,0.83],13:[0.68,1.08],14:[1.13,1.80],15:[0.23,0.29]},
+  "17":    {5:[0.90,1.44],6:[1.63,2.61],7:[3.02,4.70],8:[2.91,4.39],9:[1.75,2.59],10:[1.88,3.00],11:[0.68,1.08],12:[0.77,1.17],13:[0.79,1.26],14:[1.13,1.80],15:[0.09,0.09]},
+  "18A":   {5:[0.48,0.76],6:[1.90,3.05],7:[1.43,2.29],8:[1.81,2.67],9:[1.62,2.48],10:[3.43,5.14],11:[0.38,0.38],12:[1.81,2.67],13:[1.43,2.29],14:[1.14,1.71],15:[0.50,0.80]},
+  "18B":   {5:[0.00,0.00],6:[1.90,3.05],7:[3.33,5.33],8:[0.19,0.19],9:[2.29,3.43],10:[1.14,1.71],11:[0.48,0.76],12:[0.67,0.95],13:[0.48,0.76],14:[0.60,0.95],15:[0.00,0.00]},
+  "19A":   {5:[0.00,0.00],6:[1.43,2.29],7:[1.43,2.29],8:[0.19,0.19],9:[4.19,6.48],10:[2.29,3.43],11:[1.14,1.71],12:[0.67,0.95],13:[0.00,0.00],14:[2.38,3.81],15:[0.00,0.00]},
+  "19B":   {5:[0.26,0.33],6:[0.95,1.52],7:[2.86,4.57],8:[2.29,3.43],9:[1.71,2.29],10:[0.38,0.38],11:[0.95,1.52],12:[1.43,2.29],13:[1.43,2.29],14:[3.45,5.52],15:[0.29,0.43]}
+};
 
-    <!-- =================================================================== -->
-    <!-- 分頁 2：各棟育成率儀表板（100% 滿版自動適配螢幕寬度）                  -->
-    <!-- =================================================================== -->
-    <section id="view-dashboard" class="hidden w-full space-y-2.5 sm:space-y-4">
-      <div class="hidden print-only mb-3 border-b-2 border-black pb-2">
-        <h1 class="text-lg font-bold">豬場各棟舍即時育成率與死汰預警日報表</h1>
-        <p id="printReportMeta" class="text-xs mt-1">列印日期：--</p>
-      </div>
+const DEFAULT_FINISHER_THRESHOLDS = {
+  "20棟": {13:[0.09,0.34],14:[0.40,1.14],15:[1.02,1.65],16:[1.08,1.84],17:[1.32,1.78],18:[1.45,1.88],19:[1.28,1.33],20:[1.13,1.51],21:[0.92,0.95],22:[0.62,0.93],23:[0.68,1.08],24:[0.49,0.92],25:[0.40,0.64],26:[0.34,0.59],27:[0.15,0.19],28:[0.32,0.37],29:[0.23,0.13],30:[0.17,0.06],31:[0.09,0.03],32:[0.09,0.06],33:[0.04,0.07],34:[0.08,0.01],35:[0.06,0.01]},
+  "21棟": {13:[0.08,0.26],14:[0.32,0.86],15:[0.82,1.24],16:[0.87,1.39],17:[1.07,1.34],18:[1.18,1.42],19:[1.04,1.01],20:[0.92,1.14],21:[0.75,0.72],22:[0.50,0.71],23:[0.55,0.82],24:[0.40,0.69],25:[0.32,0.48],26:[0.27,0.45],27:[0.12,0.15],28:[0.26,0.28],29:[0.18,0.10],30:[0.14,0.04],31:[0.08,0.02],32:[0.08,0.04],33:[0.03,0.06],34:[0.06,0.01],35:[0.05,0.01]},
+  "22棟": {13:[0.09,0.31],14:[0.38,1.05],15:[0.97,1.51],16:[1.02,1.69],17:[1.26,1.63],18:[1.38,1.73],19:[1.22,1.23],20:[1.08,1.39],21:[0.88,0.87],22:[0.59,0.86],23:[0.65,0.99],24:[0.47,0.84],25:[0.38,0.59],26:[0.32,0.54],27:[0.14,0.18],28:[0.30,0.34],29:[0.22,0.12],30:[0.16,0.05],31:[0.09,0.03],32:[0.09,0.05],33:[0.04,0.07],34:[0.07,0.01],35:[0.05,0.01]},
+  "23棟": {13:[0.09,0.30],14:[0.37,1.01],15:[0.95,1.45],16:[1.00,1.63],17:[1.23,1.57],18:[1.36,1.66],19:[1.20,1.18],20:[1.06,1.34],21:[0.86,0.84],22:[0.58,0.83],23:[0.63,0.96],24:[0.46,0.81],25:[0.37,0.56],26:[0.32,0.52],27:[0.14,0.17],28:[0.30,0.33],29:[0.21,0.12],30:[0.16,0.05],31:[0.09,0.03],32:[0.09,0.05],33:[0.04,0.07],34:[0.07,0.01],35:[0.05,0.01]},
+  "24棟": {13:[0.05,0.19],14:[0.22,0.65],15:[0.56,0.93],16:[0.59,1.04],17:[0.72,1.01],18:[0.79,1.07],19:[0.70,0.76],20:[0.62,0.86],21:[0.50,0.54],22:[0.34,0.53],23:[0.37,0.61],24:[0.27,0.52],25:[0.22,0.36],26:[0.19,0.34],27:[0.08,0.11],28:[0.17,0.21],29:[0.12,0.08],30:[0.09,0.03],31:[0.05,0.02],32:[0.05,0.03],33:[0.02,0.04],34:[0.04,0.01],35:[0.03,0.01]},
+  "25棟": {13:[0.06,0.22],14:[0.27,0.72],15:[0.69,1.04],16:[0.73,1.16],17:[0.90,1.13],18:[0.99,1.19],19:[0.88,0.84],20:[0.77,0.96],21:[0.63,0.60],22:[0.42,0.59],23:[0.46,0.69],24:[0.33,0.58],25:[0.27,0.40],26:[0.23,0.38],27:[0.10,0.12],28:[0.22,0.23],29:[0.15,0.08],30:[0.12,0.04],31:[0.06,0.02],32:[0.06,0.04],33:[0.03,0.05],34:[0.05,0.01],35:[0.04,0.01]},
+  "26棟": {13:[0.06,0.19],14:[0.24,0.63],15:[0.61,0.90],16:[0.64,1.01],17:[0.79,0.98],18:[0.87,1.04],19:[0.76,0.73],20:[0.67,0.83],21:[0.55,0.52],22:[0.37,0.51],23:[0.40,0.60],24:[0.29,0.51],25:[0.24,0.35],26:[0.20,0.33],27:[0.09,0.11],28:[0.19,0.20],29:[0.13,0.07],30:[0.10,0.03],31:[0.06,0.02],32:[0.06,0.03],33:[0.02,0.04],34:[0.04,0.01],35:[0.03,0.01]},
+  "27棟": {13:[0.06,0.20],14:[0.24,0.68],15:[0.62,0.98],16:[0.66,1.09],17:[0.81,1.06],18:[0.89,1.12],19:[0.78,0.79],20:[0.69,0.90],21:[0.56,0.56],22:[0.38,0.56],23:[0.41,0.64],24:[0.30,0.55],25:[0.24,0.38],26:[0.21,0.35],27:[0.09,0.11],28:[0.20,0.22],29:[0.14,0.08],30:[0.10,0.04],31:[0.06,0.02],32:[0.06,0.04],33:[0.02,0.04],34:[0.05,0.01],35:[0.03,0.01]},
+  "28棟": {13:[0.08,0.29],14:[0.33,0.97],15:[0.84,1.39],16:[0.89,1.55],17:[1.09,1.50],18:[1.20,1.59],19:[1.06,1.13],20:[0.94,1.28],21:[0.76,0.80],22:[0.51,0.79],23:[0.56,0.92],24:[0.41,0.78],25:[0.33,0.54],26:[0.28,0.50],27:[0.12,0.16],28:[0.26,0.31],29:[0.19,0.11],30:[0.14,0.05],31:[0.08,0.03],32:[0.08,0.05],33:[0.03,0.06],34:[0.06,0.01],35:[0.05,0.01]},
+  "29棟": {13:[0.13,0.51],14:[0.56,1.71],15:[1.43,2.46],16:[1.51,2.75],17:[1.85,2.66],18:[2.04,2.82],19:[1.80,2.00],20:[1.59,2.26],21:[1.30,1.42],22:[0.87,1.40],23:[0.95,1.62],24:[0.69,1.37],25:[0.56,0.95],26:[0.48,0.89],27:[0.21,0.29],28:[0.45,0.55],29:[0.32,0.20],30:[0.24,0.09],31:[0.13,0.04],32:[0.13,0.09],33:[0.05,0.11],34:[0.11,0.02],35:[0.08,0.02]},
+  "30棟": {13:[0.07,0.28],14:[0.31,0.94],15:[0.80,1.36],16:[0.85,1.51],17:[1.04,1.47],18:[1.15,1.55],19:[1.01,1.10],20:[0.89,1.25],21:[0.73,0.78],22:[0.49,0.77],23:[0.54,0.89],24:[0.39,0.76],25:[0.31,0.53],26:[0.27,0.49],27:[0.12,0.16],28:[0.25,0.31],29:[0.18,0.11],30:[0.13,0.05],31:[0.07,0.02],32:[0.07,0.05],33:[0.03,0.06],34:[0.06,0.01],35:[0.04,0.01]},
+  "31棟": {13:[0.09,0.33],14:[0.38,1.11],15:[0.99,1.60],16:[1.04,1.79],17:[1.28,1.73],18:[1.41,1.83],19:[1.24,1.30],20:[1.10,1.47],21:[0.90,0.92],22:[0.60,0.91],23:[0.66,1.05],24:[0.48,0.89],25:[0.38,0.62],26:[0.33,0.58],27:[0.15,0.19],28:[0.31,0.36],29:[0.22,0.13],30:[0.16,0.06],31:[0.09,0.03],32:[0.09,0.06],33:[0.04,0.07],34:[0.07,0.01],35:[0.05,0.01]},
+  "32棟": {13:[0.08,0.31],14:[0.34,1.03],15:[0.88,1.49],16:[0.93,1.66],17:[1.14,1.61],18:[1.25,1.70],19:[1.11,1.21],20:[0.98,1.37],21:[0.80,0.86],22:[0.54,0.85],23:[0.59,0.98],24:[0.42,0.83],25:[0.34,0.58],26:[0.29,0.54],27:[0.13,0.17],28:[0.28,0.34],29:[0.20,0.12],30:[0.15,0.05],31:[0.08,0.03],32:[0.08,0.05],33:[0.03,0.07],34:[0.07,0.01],35:[0.05,0.01]},
+  "33棟": {13:[0.11,0.42],14:[0.45,1.41],15:[1.15,2.04],16:[1.21,2.28],17:[1.49,2.20],18:[1.64,2.33],19:[1.45,1.65],20:[1.28,1.87],21:[1.04,1.18],22:[0.70,1.16],23:[0.77,1.34],24:[0.55,1.14],25:[0.45,0.79],26:[0.38,0.73],27:[0.17,0.24],28:[0.36,0.46],29:[0.26,0.17],30:[0.19,0.07],31:[0.11,0.04],32:[0.11,0.07],33:[0.04,0.09],34:[0.09,0.02],35:[0.06,0.02]},
+  "34棟": {13:[0.07,0.27],14:[0.31,0.89],15:[0.80,1.28],16:[0.84,1.43],17:[1.03,1.38],18:[1.14,1.47],19:[1.00,1.04],20:[0.89,1.18],21:[0.72,0.74],22:[0.49,0.73],23:[0.53,0.84],24:[0.38,0.72],25:[0.31,0.50],26:[0.27,0.46],27:[0.12,0.15],28:[0.25,0.29],29:[0.18,0.10],30:[0.13,0.05],31:[0.07,0.02],32:[0.07,0.05],33:[0.03,0.06],34:[0.06,0.01],35:[0.04,0.01]},
+  "35棟": {13:[0.09,0.33],14:[0.37,1.11],15:[0.95,1.59],16:[1.00,1.78],17:[1.23,1.72],18:[1.35,1.82],19:[1.19,1.29],20:[1.05,1.46],21:[0.86,0.92],22:[0.58,0.90],23:[0.63,1.05],24:[0.46,0.89],25:[0.37,0.62],26:[0.32,0.57],27:[0.14,0.19],28:[0.30,0.36],29:[0.21,0.13],30:[0.16,0.06],31:[0.09,0.03],32:[0.09,0.06],33:[0.04,0.07],34:[0.07,0.01],35:[0.05,0.01]},
+  "36棟": {13:[0.06,0.20],14:[0.23,0.67],15:[0.60,0.96],16:[0.63,1.08],17:[0.78,1.04],18:[0.85,1.10],19:[0.75,0.78],20:[0.67,0.89],21:[0.54,0.56],22:[0.37,0.55],23:[0.40,0.63],24:[0.29,0.54],25:[0.23,0.37],26:[0.20,0.35],27:[0.09,0.11],28:[0.19,0.22],29:[0.13,0.08],30:[0.10,0.03],31:[0.06,0.02],32:[0.06,0.03],33:[0.02,0.04],34:[0.04,0.01],35:[0.03,0.01]},
+  "37棟": {13:[0.08,0.29],14:[0.32,0.97],15:[0.81,1.40],16:[0.86,1.57],17:[1.05,1.52],18:[1.16,1.61],19:[1.02,1.14],20:[0.90,1.29],21:[0.74,0.81],22:[0.50,0.80],23:[0.54,0.92],24:[0.39,0.78],25:[0.32,0.54],26:[0.27,0.51],27:[0.12,0.16],28:[0.26,0.32],29:[0.18,0.11],30:[0.14,0.05],31:[0.08,0.03],32:[0.08,0.05],33:[0.03,0.06],34:[0.06,0.01],35:[0.05,0.01]}
+};
 
-      <!-- 關鍵指標 KPI 卡片：手機 2x2 滿版網格，桌機 4 欄滿版 -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 px-2 sm:px-0 w-full">
-        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-[11px] sm:text-xs font-bold text-slate-500">全場目前在養總頭數</div>
-          <div id="kpiTotalAlive" class="text-lg sm:text-2xl font-black text-slate-900 mt-0.5">--</div>
-          <div id="kpiTotalInit" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">初始：-- 頭</div>
-        </div>
+// ==========================================
+// 2. 預載入目前在養批次 (取自您上傳的兩張 Excel 最新在養棟舍)
+// ==========================================
+const INITIAL_BARNS = [
+  // 保育段 (22棟)
+  {id:"N_7-3A",stage:"nursery",barn:"7-3A",inDate:"2026-09-20",birthDate:"2026-08-15",initHead:1040,dead:418,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:3,status:"active"},
+  {id:"N_7-3B",stage:"nursery",barn:"7-3B",inDate:"2026-09-24",birthDate:"2026-08-20",initHead:1030,dead:270,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:2,status:"active"},
+  {id:"N_7-5A",stage:"nursery",barn:"7-5A",inDate:"2026-10-01",birthDate:"2026-08-30",initHead:1040,dead:338,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:5,status:"active"},
+  {id:"N_7-5B",stage:"nursery",barn:"7-5B",inDate:"2026-10-03",birthDate:"2026-09-02",initHead:1020,dead:196,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"N_7-6A",stage:"nursery",barn:"7-6A",inDate:"2026-10-08",birthDate:"2026-09-05",initHead:1020,dead:280,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:1,status:"active"},
+  {id:"N_7-6B",stage:"nursery",barn:"7-6B",inDate:"2026-10-13",birthDate:"2026-09-07",initHead:1020,dead:266,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"N_7-7A",stage:"nursery",barn:"7-7A",inDate:"2026-10-13",birthDate:"2026-09-09",initHead:983,dead:285,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:13,status:"active"},
+  {id:"N_7-7B",stage:"nursery",barn:"7-7B",inDate:"2026-10-19",birthDate:"2026-09-14",initHead:1040,dead:280,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:3,status:"active"},
+  {id:"N_7-8A",stage:"nursery",barn:"7-8A",inDate:"2026-10-20",birthDate:"2026-09-16",initHead:984,dead:311,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:1,status:"active"},
+  {id:"N_7-8B",stage:"nursery",barn:"7-8B",inDate:"2026-10-20",birthDate:"2026-09-18",initHead:968,dead:272,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:2,status:"active"},
+  {id:"N_7-9A",stage:"nursery",barn:"7-9A",inDate:"2026-10-27",birthDate:"2026-09-23",initHead:1040,dead:148,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:3,status:"active"},
+  {id:"N_7-9B",stage:"nursery",barn:"7-9B",inDate:"2026-10-27",birthDate:"2026-09-23",initHead:980,dead:142,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:8,status:"active"},
+  {id:"N_18A",stage:"nursery",barn:"18A",inDate:"2026-11-02",birthDate:"2026-09-25",initHead:585,dead:102,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:13,status:"active"},
+  {id:"N_18B",stage:"nursery",barn:"18B",inDate:"2026-11-07",birthDate:"2026-09-30",initHead:607,dead:61,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:3,status:"active"},
+  {id:"N_19A",stage:"nursery",barn:"19A",inDate:"2026-11-07",birthDate:"2026-10-02",initHead:600,dead:53,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"N_19B",stage:"nursery",barn:"19B",inDate:"2026-11-11",birthDate:"2026-10-05",initHead:600,dead:53,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:3,status:"active"},
+  {id:"N_7-10A",stage:"nursery",barn:"7-10A",inDate:"2026-11-11",birthDate:"2026-10-06",initHead:989,dead:69,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:6,status:"active"},
+  {id:"N_7-10B",stage:"nursery",barn:"7-10B",inDate:"2026-11-17",birthDate:"2026-10-09",initHead:1005,dead:30,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:12,status:"active"},
+  {id:"N_7-11A",stage:"nursery",barn:"7-11A",inDate:"2026-11-20",birthDate:"2026-10-10",initHead:1040,dead:8,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:3,status:"active"},
+  {id:"N_7-1A",stage:"nursery",barn:"7-1A",inDate:"2026-11-20",birthDate:"2026-10-15",initHead:1340,dead:8,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:1,status:"active"},
+  {id:"N_7-1B",stage:"nursery",barn:"7-1B",inDate:"2026-11-27",birthDate:"2026-10-20",initHead:1010,dead:1,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:1,status:"active"},
+  {id:"N_7-2A",stage:"nursery",barn:"7-2A",inDate:"2026-11-27",birthDate:"2026-10-20",initHead:210,dead:2,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  // 肉豬段 (16棟)
+  {id:"F_25棟",stage:"finisher",barn:"25棟",inDate:"2026-11-23",birthDate:"2026-05-26",initHead:1600,dead:11,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_24棟",stage:"finisher",barn:"24棟",inDate:"2026-11-14",birthDate:"2026-08-01",initHead:2200,dead:265,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:12,status:"active"},
+  {id:"F_33棟",stage:"finisher",barn:"33棟",inDate:"2026-11-09",birthDate:"2026-07-27",initHead:1418,dead:75,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:5,status:"active"},
+  {id:"F_32棟",stage:"finisher",barn:"32棟",inDate:"2026-11-05",birthDate:"2026-07-22",initHead:1549,dead:67,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_35棟",stage:"finisher",barn:"35棟",inDate:"2026-10-29",birthDate:"2026-04-30",initHead:1600,dead:2,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_21棟",stage:"finisher",barn:"21棟",inDate:"2026-10-28",birthDate:"2026-04-20",initHead:1600,dead:1,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_27棟",stage:"finisher",barn:"27棟",inDate:"2026-10-28",birthDate:"2026-07-18",initHead:2022,dead:149,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:5,status:"active"},
+  {id:"F_34棟",stage:"finisher",barn:"34棟",inDate:"2026-10-24",birthDate:"2026-05-05",initHead:1600,dead:18,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_28棟",stage:"finisher",barn:"28棟",inDate:"2026-10-12",birthDate:"2026-06-29",initHead:2349,dead:347,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:5,status:"active"},
+  {id:"F_23棟",stage:"finisher",barn:"23棟",inDate:"2026-10-05",birthDate:"2026-06-24",initHead:2149,dead:119,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_22棟",stage:"finisher",barn:"22棟",inDate:"2026-09-25",birthDate:"2026-06-18",initHead:1722,dead:179,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_30棟",stage:"finisher",barn:"30棟",inDate:"2026-09-18",birthDate:"2026-06-11",initHead:2078,dead:332,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:5,status:"active"},
+  {id:"F_26棟",stage:"finisher",barn:"26棟",inDate:"2026-09-04",birthDate:"2026-05-26",initHead:2366,dead:478,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_36棟",stage:"finisher",barn:"36棟",inDate:"2026-08-06",birthDate:"2026-05-05",initHead:1803,dead:108,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_37棟",stage:"finisher",barn:"37棟",inDate:"2026-08-03",birthDate:"2026-04-30",initHead:2056,dead:67,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"},
+  {id:"F_20棟",stage:"finisher",barn:"20棟",inDate:"2026-07-30",birthDate:"2026-04-20",initHead:1831,dead:191,euth:0,lost:0,outHead:0,gradeIn:0,wkDeadBase:0,status:"active"}
+];
 
-        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-[11px] sm:text-xs font-bold text-emerald-700">保育段整體育成率</div>
-          <div id="kpiNurserySurvival" class="text-lg sm:text-2xl font-black text-emerald-600 mt-0.5">--%</div>
-          <div id="kpiNurseryDetail" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">在養 -- / 初始 --</div>
-        </div>
 
-        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-[11px] sm:text-xs font-bold text-blue-700">肉豬段整體育成率</div>
-          <div id="kpiFinisherSurvival" class="text-lg sm:text-2xl font-black text-blue-600 mt-0.5">--%</div>
-          <div id="kpiFinisherDetail" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">在養 -- / 初始 --</div>
-        </div>
+// ==========================================
+// 狀態儲存與共用邏輯 (LocalStorage + 離線同步佇列)
+// ==========================================
+const STORAGE_KEYS = {
+  BARNS: 'pigfarm_barns_v2',
+  STAFF: 'pigfarm_staff_v2',
+  LOGS: 'pigfarm_logs_v2',
+  QUEUE: 'pigfarm_sync_queue_v2',
+  GAS_URL: 'pigfarm_gas_url_v2',
+  N_THRESH: 'pigfarm_n_thresh_v2',
+  F_THRESH: 'pigfarm_f_thresh_v2'
+};
 
-        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-[11px] sm:text-xs font-bold text-slate-500">本週異常預警棟數</div>
-          <div class="flex items-baseline gap-2 mt-0.5">
-            <span id="kpiYellowCount" class="text-lg sm:text-2xl font-black text-amber-500">0 <span class="text-[10px] font-bold">黃燈</span></span>
-            <span id="kpiRedCount" class="text-lg sm:text-2xl font-black text-rose-600">0 <span class="text-[10px] font-bold">紅燈</span></span>
-          </div>
-          <div id="kpiTodayDeaths" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">選定日死亡：0 頭</div>
-        </div>
-      </div>
+let currentStage = 'nursery';
+let boardStage = 'nursery';
+let dailyInputs = {};     // barnId -> number (今日輸入死亡頭數)
+let zeroConfirmed = {};   // barnId -> boolean (今日0死亡確認)
 
-      <!-- 儀表板工具列：100% 滿版 -->
-      <div class="bg-white sm:rounded-xl p-2.5 sm:p-3.5 border-y sm:border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 no-print w-full">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
-            <button type="button" data-action="dash-filter" data-filter="ALL" id="dashFilterALL"
-              class="px-2.5 py-1 rounded-md text-xs font-extrabold bg-slate-800 text-white cursor-pointer">
-              全部 (38)
-            </button>
-            <button type="button" data-action="dash-filter" data-filter="保育段" id="dashFilterNursery"
-              class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer">
-              保育 (22)
-            </button>
-            <button type="button" data-action="dash-filter" data-filter="肉豬段" id="dashFilterFinisher"
-              class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer">
-              肉豬 (16)
-            </button>
-          </div>
-
-          <select id="dashSortBy" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50">
-            <option value="barn">依棟舍順序</option>
-            <option value="survivalAsc">低育成率優先</option>
-            <option value="survivalDesc">高育成率優先</option>
-            <option value="alertDesc">異常燈號優先</option>
-          </select>
-        </div>
-
-        <div class="flex items-center gap-1.5">
-          <button type="button" data-action="export-csv"
-            class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm cursor-pointer">
-            📥 匯出CSV
-          </button>
-          <button type="button" data-action="print-report"
-            class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold shadow-sm cursor-pointer">
-            🖨️ 列印日報
-          </button>
-        </div>
-      </div>
-
-      <!-- 各棟育成率總表：100% 滿版自動貼合螢幕寬度（無水平溢出） -->
-      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm overflow-hidden print-card w-full">
-        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h2 class="font-extrabold text-slate-800 text-xs sm:text-sm">各棟舍即時育成率與預警總覽</h2>
-          <span class="text-[11px] text-slate-500">育成率 = (初始−累計死) ÷ 初始</span>
-        </div>
-        <div class="w-full overflow-x-auto">
-          <table id="dashTable" class="w-full table-auto text-left border-collapse text-[11px] sm:text-sm">
-            <thead>
-              <tr class="bg-slate-100 text-slate-600 font-extrabold border-b border-slate-200">
-                <th class="py-2 px-1.5 sm:px-3">棟舍 / 週齡</th>
-                <th class="py-2 px-1 sm:px-3 text-right">初始</th>
-                <th class="py-2 px-1 sm:px-3 text-right">累計死</th>
-                <th class="py-2 px-1 sm:px-3 text-right">在養</th>
-                <th class="py-2 px-1.5 sm:px-3">目前育成率</th>
-                <th class="py-2 px-1 sm:px-3 text-right hidden sm:table-cell">本週死%</th>
-                <th class="py-2 px-1.5 sm:px-3 text-center">燈號</th>
-              </tr>
-            </thead>
-            <tbody id="dashboardTableBody" class="divide-y divide-slate-200">
-              <!-- JavaScript 動態渲染 -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- 分頁 3：週齡閥值總表 & 批次資料調整（100% 滿版）                      -->
-    <!-- =================================================================== -->
-    <section id="view-matrix" class="hidden w-full space-y-3">
-      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-2.5 sm:p-4 w-full">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <div>
-            <h2 class="font-extrabold text-slate-800 text-xs sm:text-base">🐷 在養批次基本資料設定（調整出生日即自動重算週齡）</h2>
-          </div>
-          <button type="button" data-action="reset-batches"
-            class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer">
-            還原預設批次
-          </button>
-        </div>
-        <div class="overflow-x-auto max-h-72 border border-slate-200 rounded-lg w-full">
-          <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
-            <thead class="bg-slate-100 sticky top-0 text-slate-600 font-extrabold border-b border-slate-200">
-              <tr>
-                <th class="py-2 px-2">階段</th>
-                <th class="py-2 px-2">棟舍</th>
-                <th class="py-2 px-2">入豬日期</th>
-                <th class="py-2 px-2">出生日期</th>
-                <th class="py-2 px-2 text-right">初始頭數</th>
-                <th class="py-2 px-2 text-right">歷史死亡</th>
-                <th class="py-2 px-2 text-center">儲存</th>
-              </tr>
-            </thead>
-            <tbody id="batchEditTableBody" class="divide-y divide-slate-100">
-              <!-- JavaScript 動態渲染 -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-2.5 sm:p-4 w-full">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 class="font-extrabold text-slate-800 text-xs sm:text-base">📋 各棟舍 × 各週齡死亡率閥值總表</h2>
-            <p class="text-[11px] text-slate-500">保育舍為 5～15 周（1.5σ / 3σ）；肉豬舍為 第13～35周（黃燈 / 紅燈）。</p>
-          </div>
-          <div class="flex gap-1 bg-slate-100 p-0.5 rounded-lg">
-            <button type="button" data-action="matrix-stage" data-stage="保育段" id="btnMatrixNursery"
-              class="px-2.5 py-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white cursor-pointer">
-              保育舍 (5~15周)
-            </button>
-            <button type="button" data-action="matrix-stage" data-stage="肉豬段" id="btnMatrixFinisher"
-              class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer">
-              肉豬舍 (13~35周)
-            </button>
-          </div>
-        </div>
-        <div id="matrixTableContainer" class="overflow-x-auto border border-slate-200 rounded-lg w-full">
-          <!-- JavaScript 動態渲染 -->
-        </div>
-      </div>
-    </section>
-
-    <!-- =================================================================== -->
-    <!-- 分頁 4：Google 串接設定 & 填報人員管理（100% 滿版）                   -->
-    <!-- =================================================================== -->
-    <section id="view-settings" class="hidden w-full space-y-3">
-      <!-- 現場填報人員名單管理 -->
-      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-3 sm:p-5 space-y-3 w-full">
-        <div class="border-b border-slate-200 pb-2">
-          <h2 class="text-sm sm:text-base font-extrabold text-slate-800">👷 現場填報人員名單管理</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
-            無預設名單。第一位填報人員自行新增後即記憶於下拉選單中，也可在此新增或移除。
-          </p>
-        </div>
-
-        <div class="flex gap-2 max-w-md">
-          <input type="text" id="settingsNewReporterInput" placeholder="輸入員工姓名..."
-            class="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none" />
-          <button type="button" data-action="settings-add-reporter"
-            class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm cursor-pointer">
-            ➕ 新增
-          </button>
-        </div>
-
-        <div id="reporterListContainer" class="flex flex-wrap gap-1.5 pt-1">
-          <!-- JavaScript 動態渲染 -->
-        </div>
-      </div>
-
-      <!-- Google 試算表 / Google 表單串接設定 -->
-      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-3 sm:p-5 space-y-4 w-full">
-        <div class="border-b border-slate-200 pb-2.5">
-          <h2 class="text-sm sm:text-base font-extrabold text-slate-800">⚙️ Google 試算表 / Google 表單自動串接設定</h2>
-          <p class="text-xs text-slate-500 mt-0.5">
-            推薦使用 <strong>方式一（Google Apps Script）</strong>，貼上下方程式碼並部署為網頁應用程式，即可自動寫入 Google 試算表並標記黃/紅燈底色。
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer" id="cardModeGas">
-            <input type="radio" name="syncMethod" value="apps_script" checked class="mt-1" />
-            <div>
-              <div class="font-extrabold text-slate-800 text-xs sm:text-sm">方式一：Google Apps Script 自動寫入試算表（推薦）</div>
-              <p class="text-[11px] text-slate-600 mt-0.5">貼上程式碼部署為網頁應用程式，填入 <code class="bg-slate-200 px-1 rounded">/exec</code> 網址即可。</p>
-            </div>
-          </label>
-
-          <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer" id="cardModeForm">
-            <input type="radio" name="syncMethod" value="google_form" class="mt-1" />
-            <div>
-              <div class="font-extrabold text-slate-800 text-xs sm:text-sm">方式二：直接串接 Google 表單 (Google Form)</div>
-              <p class="text-[11px] text-slate-600 mt-0.5">填入 Google 表單的 <code class="bg-slate-200 px-1 rounded">formResponse</code> 網址與各欄位 <code class="bg-slate-200 px-1 rounded">entry.編號</code>。</p>
-            </div>
-          </label>
-        </div>
-
-        <!-- 方式一：Google Apps Script 區塊 -->
-        <div id="panelAppsScript" class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-          <div>
-            <label for="gasUrlInput" class="block text-xs font-extrabold text-slate-700 mb-1">Google Apps Script 部署網址（須以 /exec 結尾）</label>
-            <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxx/exec"
-              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
-          </div>
-
-          <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-900 space-y-1">
-            <div class="font-extrabold">📌 1 分鐘設定步驟：</div>
-            <ol class="list-decimal list-inside space-y-0.5">
-              <li>開啟 Google 試算表 → <strong>「擴充功能」 &gt; 「Apps Script」</strong>，清空編輯器並貼上下方程式碼。</li>
-              <li>點右上角 <strong>「部署」 &gt; 「新增部署作業」</strong> → 類型選 <strong>「網頁應用程式」</strong>。</li>
-              <li>「執行身分」選 <strong>我</strong>、「誰可以存取」選 <strong>「所有人」</strong> → 部署後複製網址貼入上方欄位。</li>
-            </ol>
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-extrabold text-slate-700">Google Apps Script 接收程式碼：</span>
-              <button type="button" data-action="copy-gas-code"
-                class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-extrabold shadow-sm cursor-pointer">
-                📋 複製程式碼
-              </button>
-            </div>
-            <pre id="gasCodeBlock" class="bg-slate-900 text-emerald-300 p-3 rounded-lg text-[11px] overflow-x-auto leading-relaxed select-all">function doPost(e) {
+function loadJSON(key, fallback) {
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName("每日死汰紀錄") || ss.insertSheet("每日死汰紀錄");
-    
-    if (sheet.getLastRow() === 0) {
-      sheet.appendRow([
-        "系統寫入時間", "紀錄日期", "填報人員", "飼養階段",
-        "棟舍編號", "當前週齡", "今日死亡頭數", "本週累計死亡率(%)",
-        "預警燈號狀態", "目前育成率(%)", "現場備註"
-      ]);
-      sheet.getRange(1, 1, 1, 11).setFontWeight("bold").setBackground("#e2e8f0");
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+function saveJSON(key, val) {
+  localStorage.setItem(key, JSON.stringify(val));
+}
+
+function getBarns() {
+  return loadJSON(STORAGE_KEYS.BARNS, INITIAL_BARNS);
+}
+function setBarns(list) {
+  saveJSON(STORAGE_KEYS.BARNS, list);
+}
+function getThresholds(stage) {
+  if (stage === 'nursery') return loadJSON(STORAGE_KEYS.N_THRESH, DEFAULT_NURSERY_THRESHOLDS);
+  return loadJSON(STORAGE_KEYS.F_THRESH, DEFAULT_FINISHER_THRESHOLDS);
+}
+
+function calcCurrentAlive(b) {
+  return Math.max(0, (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0) - (Number(b.dead) || 0) - (Number(b.euth) || 0) - (Number(b.lost) || 0) - (Number(b.outHead) || 0));
+}
+
+function calcSurvivalRate(b) {
+  const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+  if (denom <= 0) return 100;
+  const loss = (Number(b.dead) || 0) + (Number(b.euth) || 0); // 死亡 + 安樂死計入育成損耗
+  return Math.max(0, ((denom - loss) / denom) * 100);
+}
+
+function calcAgeWeek(birthDateStr, refDateStr, stage) {
+  if (!birthDateStr || !refDateStr) return stage === 'nursery' ? 8 : 20;
+  const b = new Date(birthDateStr);
+  const r = new Date(refDateStr);
+  const diffDays = Math.floor((r - b) / (1000 * 60 * 60 * 24));
+  let wk = Math.floor(diffDays / 7);
+  if (stage === 'nursery') {
+    if (wk < 5) wk = 5;
+    if (wk > 15) wk = 15;
+  } else {
+    if (wk < 13) wk = 13;
+    if (wk > 35) wk = 35;
+  }
+  return wk;
+}
+
+function getSigmaThresholds(stage, barnName, ageWk) {
+  const table = getThresholds(stage);
+  const cleanName = barnName.replace(/\s+/g, '');
+  let row = table[cleanName];
+  if (!row) {
+    // 嘗試模糊比對前綴
+    const keys = Object.keys(table);
+    const found = keys.find(k => cleanName.startsWith(k) || k.startsWith(cleanName));
+    row = found ? table[found] : null;
+  }
+  if (row && row[ageWk]) {
+    return { yPct: row[ageWk][0], rPct: row[ageWk][1] };
+  }
+  return stage === 'nursery' ? { yPct: 1.50, rPct: 2.50 } : { yPct: 0.60, rPct: 0.90 };
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 2600);
+}
+
+// ==========================================
+// 填報人員管理（首次填報自行新增，後續自動記憶）
+// ==========================================
+function renderStaffSelect() {
+  const staffList = loadJSON(STORAGE_KEYS.STAFF, []);
+  const sel = document.getElementById('staffSelect');
+  const newBox = document.getElementById('newStaffBox');
+  const cancelBtn = document.getElementById('btnCancelStaff');
+
+  sel.innerHTML = '';
+  if (staffList.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '-- 請先在下方輸入您的姓名 --';
+    sel.appendChild(opt);
+    newBox.classList.remove('hidden');
+    cancelBtn.classList.add('hidden');
+  } else {
+    staffList.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = '👷 填報人：' + name;
+      sel.appendChild(opt);
+    });
+    const addOpt = document.createElement('option');
+    addOpt.value = '__ADD_NEW__';
+    addOpt.textContent = '➕ 新增其他填報人員...';
+    sel.appendChild(addOpt);
+
+    const lastStaff = localStorage.getItem('pigfarm_last_staff');
+    if (lastStaff && staffList.includes(lastStaff)) {
+      sel.value = lastStaff;
+    }
+    newBox.classList.add('hidden');
+  }
+}
+
+function addNewStaff() {
+  const input = document.getElementById('newStaffInput');
+  const name = input.value.trim();
+  if (!name) {
+    showToast('請輸入姓名後再按確定');
+    return;
+  }
+  const list = loadJSON(STORAGE_KEYS.STAFF, []);
+  if (!list.includes(name)) {
+    list.push(name);
+    saveJSON(STORAGE_KEYS.STAFF, list);
+  }
+  localStorage.setItem('pigfarm_last_staff', name);
+  input.value = '';
+  renderStaffSelect();
+  document.getElementById('staffSelect').value = name;
+  showToast('已新增並記憶人員：' + name);
+}
+
+// ==========================================
+// 渲染每日棟舍輸入卡片
+// ==========================================
+function renderBarnCards() {
+  const listEl = document.getElementById('barnList');
+  const reportDate = document.getElementById('reportDate').value;
+  const barns = getBarns().filter(b => b.stage === currentStage && b.status === 'active');
+
+  let confirmedCount = 0;
+  let html = '';
+
+  barns.forEach(b => {
+    const todayDead = Number(dailyInputs[b.id] || 0);
+    const isZeroOk = !!zeroConfirmed[b.id] || todayDead > 0;
+    if (isZeroOk) confirmedCount++;
+
+    const ageWk = b.manualAge ? Number(b.manualAge) : calcAgeWeek(b.birthDate, reportDate, b.stage);
+    const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, ageWk);
+
+    const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+    const wkTotalDead = (Number(b.wkDeadBase) || 0) + todayDead;
+    const wkRatePct = denom > 0 ? (wkTotalDead / denom) * 100 : 0;
+
+    // 判定燈號：超過 3.0σ 反紅、超過 1.5σ 反黃
+    let cardClass = 'barn-card';
+    let badgeHtml = `<span class="status-badge badge-ok">正常</span>`;
+    if (wkRatePct > rPct && wkTotalDead > 0) {
+      cardClass += ' warn-red';
+      badgeHtml = `<span class="status-badge badge-red">🚨 嚴重 >3σ</span>`;
+    } else if (wkRatePct > yPct && wkTotalDead > 0) {
+      cardClass += ' warn-yellow';
+      badgeHtml = `<span class="status-badge badge-yellow">⚠️ 發病 >1.5σ</span>`;
     }
 
-    var rawData = e.postData ? e.postData.contents : "{}";
-    var payload = JSON.parse(rawData);
-    var records = payload.records || [];
+    const curAlive = Math.max(0, calcCurrentAlive(b) - todayDead);
 
-    records.forEach(function(r) {
-      var rowIndex = sheet.getLastRow() + 1;
-      sheet.appendRow([
-        new Date(),
-        r.date,
-        r.operator,
-        r.stage,
-        r.barn,
-        r.weekAge + "週",
-        Number(r.deaths),
-        r.weekMortalityPct + "%",
-        r.alertStatus,
-        r.survivalRate + "%",
-        r.note || ""
-      ]);
+    // 週齡下拉選單
+    const minW = b.stage === 'nursery' ? 5 : 13;
+    const maxW = b.stage === 'nursery' ? 15 : 35;
+    let ageOpts = '';
+    for (let w = minW; w <= maxW; w++) {
+      ageOpts += `<option value="${w}" ${w === ageWk ? 'selected' : ''}>${w}週</option>`;
+    }
 
-      if (r.alertStatus && r.alertStatus.indexOf("紅燈") !== -1) {
-        sheet.getRange(rowIndex, 1, 1, 11).setBackground("#fecaca");
-      } else if (r.alertStatus && r.alertStatus.indexOf("黃燈") !== -1) {
-        sheet.getRange(rowIndex, 1, 1, 11).setBackground("#fef08a");
+    // 階段專屬按鈕
+    let stageActionBtns = '';
+    if (b.stage === 'nursery') {
+      stageActionBtns = `
+        <button type="button" class="act-btn" data-action="move-finisher" data-id="${b.id}">🚚 入肉豬</button>
+        <button type="button" class="act-btn" data-action="move-grade" data-id="${b.id}">🔄 留級移棟</button>
+      `;
+    } else {
+      stageActionBtns = `
+        <button type="button" class="act-btn" data-action="sell-pig" data-id="${b.id}">💰 出售頭數</button>
+        <button type="button" class="act-btn" data-action="move-grade" data-id="${b.id}">🔄 留級移棟</button>
+      `;
+    }
+
+    html += `
+      <div class="${cardClass}" id="card_${b.id}">
+        <div class="card-top">
+          <div class="barn-name-group">
+            <span class="barn-title">${b.barn}</span>
+            <select class="age-select" data-action="change-age" data-id="${b.id}">${ageOpts}</select>
+            <span class="head-badge">在養 ${curAlive} 頭</span>
+          </div>
+          ${badgeHtml}
+        </div>
+
+        <div class="death-row">
+          <div class="death-info">
+            <span>本週累計死汰：<strong>${wkTotalDead} 頭</strong> (${wkRatePct.toFixed(2)}%)</span>
+            <span style="color:#64748b;">閥值：1.5σ <strong>${yPct.toFixed(2)}%</strong> ｜ 3σ <strong>${rPct.toFixed(2)}%</strong></span>
+          </div>
+          <div class="stepper">
+            <button type="button" class="step-btn step-minus" data-action="minus" data-id="${b.id}">−</button>
+            <input type="number" min="0" class="death-input" data-action="input-dead" data-id="${b.id}" value="${todayDead}">
+            <button type="button" class="step-btn step-plus" data-action="plus" data-id="${b.id}">＋</button>
+          </div>
+        </div>
+
+        <div class="card-actions">
+          <button type="button" class="act-btn ${zeroConfirmed[b.id] ? 'checked-zero' : ''}" data-action="zero-ok" data-id="${b.id}">
+            ${zeroConfirmed[b.id] ? '✔ 已確認0死' : '👌 今日0死'}
+          </button>
+          ${stageActionBtns}
+          <button type="button" class="act-btn clear-btn" data-action="open-clear" data-id="${b.id}">🧹 出清</button>
+        </div>
+      </div>
+    `;
+  });
+
+  if (barns.length === 0) {
+    html = `<div style="text-align:center;padding:30px;color:#64748b;font-weight:700;">目前此階段無在養棟舍，請點右上角「＋新入舍」建立批次。</div>`;
+  }
+
+  listEl.innerHTML = html;
+  document.getElementById('checkProgressText').textContent = `今日巡檢確認：${confirmedCount} / ${barns.length} 棟`;
+}
+
+// ==========================================
+// 員工育成率成就看板
+// ==========================================
+function renderEmployeeBoard() {
+  const reportDate = document.getElementById('reportDate').value;
+  const barns = getBarns().filter(b => b.stage === boardStage && b.status === 'active');
+
+  let totalInit = 0, totalAlive = 0, totalLoss = 0, greenCount = 0;
+  const enriched = barns.map(b => {
+    const ageWk = b.manualAge ? Number(b.manualAge) : calcAgeWeek(b.birthDate, reportDate, b.stage);
+    const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, ageWk);
+    const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+    const wkDead = (Number(b.wkDeadBase) || 0) + Number(dailyInputs[b.id] || 0);
+    const wkPct = denom > 0 ? (wkDead / denom) * 100 : 0;
+
+    let light = 'green';
+    if (wkPct > rPct && wkDead > 0) light = 'red';
+    else if (wkPct > yPct && wkDead > 0) light = 'yellow';
+    else greenCount++;
+
+    const surv = calcSurvivalRate(b);
+    const alive = calcCurrentAlive(b);
+    totalInit += denom;
+    totalAlive += alive;
+    totalLoss += ((Number(b.dead) || 0) + (Number(b.euth) || 0));
+    return { ...b, ageWk, surv, alive, light };
+  });
+
+  const avgSurv = totalInit > 0 ? (((totalInit - totalLoss) / totalInit) * 100).toFixed(1) : '100.0';
+  const stageName = boardStage === 'nursery' ? '保育段' : '肉豬段';
+
+  document.getElementById('empKpiGrid').innerHTML = `
+    <div class="kpi-box">
+      <div class="kpi-label">${stageName}目前在養頭數</div>
+      <div class="kpi-val" style="color:#0f766e;">${totalAlive.toLocaleString()} <span style="font-size:13px;">頭</span></div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">${stageName}平均育成率</div>
+      <div class="kpi-val" style="color:#15803d;">${avgSurv}%</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">綠燈達標棟數</div>
+      <div class="kpi-val">${greenCount} / ${barns.length} <span style="font-size:13px;">棟</span></div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">在養批次總數</div>
+      <div class="kpi-val">${barns.length} <span style="font-size:13px;">棟</span></div>
+    </div>
+  `;
+
+  enriched.sort((a, b) => b.surv - a.surv);
+  let rankHtml = '';
+  enriched.forEach((b, idx) => {
+    const barColor = b.surv >= 95 ? '#16a34a' : (b.surv >= 90 ? '#eab308' : '#dc2626');
+    const medal = idx === 0 ? '🥇' : (idx === 1 ? '🥈' : (idx === 2 ? '🥉' : `#${idx + 1}`));
+    const lightTag = b.light === 'red' ? '🚨紅燈' : (b.light === 'yellow' ? '⚠️黃燈' : '🟢正常');
+    rankHtml += `
+      <div class="rank-card">
+        <div style="flex:1;padding-right:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:900;font-size:16px;">${medal} ${b.barn} <span style="font-size:12px;color:#64748b;font-weight:600;">(${b.ageWk}週齡)</span></span>
+            <span style="font-size:12px;font-weight:800;">${lightTag}</span>
+          </div>
+          <div style="font-size:12px;color:#475569;margin-top:3px;">目前在養：<strong>${b.alive}</strong> 頭 ｜ 累計死汰：${(b.dead||0)+(b.euth||0)} 頭</div>
+          <div class="prog-track"><div class="prog-fill" style="width:${Math.min(100, b.surv)}%;background:${barColor};"></div></div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:20px;font-weight:900;color:${barColor};">${b.surv.toFixed(1)}%</div>
+          <div style="font-size:11px;color:#64748b;font-weight:700;">育成率</div>
+        </div>
+      </div>
+    `;
+  });
+  document.getElementById('empRankList').innerHTML = rankHtml;
+}
+
+// ==========================================
+// 彈窗操作：留級移棟 / 入肉豬 / 肉豬出售 / 出清去向結算
+// ==========================================
+function openMoveModal(type, barnId) {
+  const barns = getBarns();
+  const src = barns.find(x => x.id === barnId);
+  if (!src) return;
+  const curAlive = calcCurrentAlive(src);
+
+  const titleEl = document.getElementById('moveModalTitle');
+  const bodyEl = document.getElementById('moveModalBody');
+
+  if (type === 'move-grade') {
+    const sameStageBarns = barns.filter(x => x.stage === src.stage && x.status === 'active' && x.id !== src.id);
+    const opts = sameStageBarns.map(x => `<option value="${x.id}">${x.barn} (目前在養 ${calcCurrentAlive(x)} 頭)</option>`).join('');
+    titleEl.textContent = `🔄 ${src.barn} 留級移棟`;
+    bodyEl.innerHTML = `
+      <div class="balance-box"><span>目前帳面在養頭數：</span><span>${curAlive} 頭</span></div>
+      <div class="form-group">
+        <label>留級移出頭數</label>
+        <input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入頭數">
+      </div>
+      <div class="form-group">
+        <label>留級移入目標棟舍</label>
+        <select id="mvTarget">${opts}</select>
+      </div>
+      <button type="button" class="submit-btn" style="width:100%;" data-action="confirm-move" data-mtype="grade" data-id="${src.id}">✔ 確認留級移棟</button>
+    `;
+  } else if (type === 'move-finisher') {
+    const finBarns = barns.filter(x => x.stage === 'finisher' && x.status === 'active');
+    const opts = finBarns.map(x => `<option value="${x.id}">${x.barn} (目前在養 ${calcCurrentAlive(x)} 頭)</option>`).join('') + `<option value="__NEW_FIN__">➕ 轉入新肉豬棟舍...</option>`;
+    titleEl.textContent = `🚚 ${src.barn} 轉入肉豬舍`;
+    bodyEl.innerHTML = `
+      <div class="balance-box"><span>保育目前在養頭數：</span><span>${curAlive} 頭</span></div>
+      <div class="form-group">
+        <label>轉入肉豬頭數</label>
+        <input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入轉出頭數">
+      </div>
+      <div class="form-group">
+        <label>目標肉豬棟舍</label>
+        <select id="mvTarget" onchange="document.getElementById('newFinNameWrap').classList.toggle('hidden', this.value!=='__NEW_FIN__')">${opts}</select>
+      </div>
+      <div class="form-group hidden" id="newFinNameWrap">
+        <label>新肉豬棟舍編號（例如：29棟）</label>
+        <input type="text" id="mvNewFinName" placeholder="輸入肉豬棟號">
+      </div>
+      <button type="button" class="submit-btn" style="width:100%;" data-action="confirm-move" data-mtype="finisher" data-id="${src.id}">✔ 確認轉入肉豬舍</button>
+    `;
+  } else if (type === 'sell-pig') {
+    titleEl.textContent = `💰 ${src.barn} 肉豬出售登錄`;
+    bodyEl.innerHTML = `
+      <div class="balance-box"><span>肉豬目前在養頭數：</span><span>${curAlive} 頭</span></div>
+      <div class="form-group">
+        <label>今日出售頭數</label>
+        <input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入出售頭數">
+      </div>
+      <button type="button" class="submit-btn" style="width:100%;" data-action="confirm-move" data-mtype="sell" data-id="${src.id}">✔ 確認出售扣除在養數</button>
+    `;
+  }
+  document.getElementById('modalMove').classList.add('open');
+}
+
+function openClearModal(barnId) {
+  const barns = getBarns();
+  const src = barns.find(x => x.id === barnId);
+  if (!src) return;
+  const rem = calcCurrentAlive(src);
+
+  const sameStageBarns = barns.filter(x => x.stage === src.stage && x.status === 'active' && x.id !== src.id);
+  const gradeOpts = sameStageBarns.map(x => `<option value="${x.id}">${x.barn}</option>`).join('');
+
+  const finBarns = barns.filter(x => x.stage === 'finisher' && x.status === 'active');
+  const finOpts = finBarns.map(x => `<option value="${x.id}">${x.barn}</option>`).join('');
+
+  document.getElementById('clearModalTitle').textContent = `🧹 ${src.barn} 出清去向結算`;
+  const mainOutLabel = src.stage === 'nursery' ? '正常轉入肉豬舍頭數' : '最後一批出售頭數';
+  const mainTargetHtml = src.stage === 'nursery'
+    ? `<div class="form-group"><label>轉入目標肉豬棟舍</label><select id="clrFinTarget">${finOpts}</select></div>`
+    : '';
+
+  document.getElementById('clearModalBody').innerHTML = `
+    <div class="balance-box">
+      <span>出清前帳面剩餘：<strong>${rem} 頭</strong></span>
+      <span id="clrUnassigned" style="color:#dc2626;">未分配：${rem} 頭</span>
+    </div>
+    <p style="font-size:12px;color:#475569;margin-top:0;">請將剩餘頭數全部分配至下方去向（未分配須為 0 才能出清歸零）：</p>
+    <div class="form-group">
+      <label>${mainOutLabel}</label>
+      <input type="number" id="clrMainOut" min="0" value="0" oninput="updateClearBalance(${rem})">
+    </div>
+    ${mainTargetHtml}
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;">
+        <label>留級頭數</label>
+        <input type="number" id="clrGrade" min="0" value="0" oninput="updateClearBalance(${rem})">
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label>留級目標棟數</label>
+        <select id="clrGradeTarget">${gradeOpts}</select>
+      </div>
+    </div>
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;">
+        <label>安樂死頭數</label>
+        <input type="number" id="clrEuth" min="0" value="0" oninput="updateClearBalance(${rem})">
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label>遺失 / 盤差頭數</label>
+        <input type="number" id="clrLost" min="0" value="0" oninput="updateClearBalance(${rem})">
+      </div>
+    </div>
+    <button type="button" id="btnConfirmClear" class="submit-btn" style="width:100%;background:#94a3b8;" disabled data-action="confirm-clear" data-id="${src.id}">
+      請先將剩餘頭數分配完畢
+    </button>
+  `;
+  updateClearBalance(rem);
+  document.getElementById('modalClear').classList.add('open');
+}
+
+window.updateClearBalance = function(rem) {
+  const m = Number(document.getElementById('clrMainOut')?.value || 0);
+  const g = Number(document.getElementById('clrGrade')?.value || 0);
+  const e = Number(document.getElementById('clrEuth')?.value || 0);
+  const l = Number(document.getElementById('clrLost')?.value || 0);
+  const diff = rem - (m + g + e + l);
+  const el = document.getElementById('clrUnassigned');
+  const btn = document.getElementById('btnConfirmClear');
+  if (!el || !btn) return;
+  el.textContent = `未分配：${diff} 頭`;
+  if (diff === 0 && m >= 0 && g >= 0 && e >= 0 && l >= 0) {
+    el.style.color = '#16a34a';
+    btn.disabled = false;
+    btn.style.background = '#be123c';
+    btn.textContent = '✔ 帳目已結清，確認棟舍出清歸零';
+  } else {
+    el.style.color = '#dc2626';
+    btn.disabled = true;
+    btn.style.background = '#94a3b8';
+    btn.textContent = diff > 0 ? `尚有 ${diff} 頭未交代去向` : `分配超出 ${Math.abs(diff)} 頭，請修正`;
+  }
+};
+
+// ==========================================
+// 離線同步佇列與 Google 試算表後台傳送
+// ==========================================
+function enqueueEvent(evt) {
+  const q = loadJSON(STORAGE_KEYS.QUEUE, []);
+  q.push(evt);
+  saveJSON(STORAGE_KEYS.QUEUE, q);
+  const logs = loadJSON(STORAGE_KEYS.LOGS, []);
+  logs.unshift(evt);
+  saveJSON(STORAGE_KEYS.LOGS, logs.slice(0, 500));
+  flushSyncQueue();
+}
+
+async function flushSyncQueue() {
+  const q = loadJSON(STORAGE_KEYS.QUEUE, []);
+  const gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || '';
+  const pill = document.getElementById('syncStatus');
+  const retryBtn = document.getElementById('btnRetrySync');
+  const qCountEl = document.getElementById('queueCount');
+
+  if (qCountEl) qCountEl.textContent = q.length;
+  if (q.length > 0 && retryBtn) retryBtn.style.display = 'block';
+  else if (retryBtn) retryBtn.style.display = 'none';
+
+  if (!gasUrl) {
+    pill.textContent = q.length > 0 ? `未設網址(暫存${q.length})` : '本地模式';
+    pill.className = 'sync-pill';
+    return;
+  }
+  if (q.length === 0) {
+    pill.textContent = '雲端已同步';
+    pill.className = 'sync-pill online';
+    return;
+  }
+  if (!navigator.onLine) {
+    pill.textContent = `離線暫存(${q.length})`;
+    pill.className = 'sync-pill offline';
+    return;
+  }
+
+  try {
+    const payload = {
+      action: 'syncBatch',
+      events: q,
+      barnsSnapshot: getBarns()
+    };
+    await fetch(gasUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    saveJSON(STORAGE_KEYS.QUEUE, []);
+    if (retryBtn) retryBtn.style.display = 'none';
+    pill.textContent = '雲端已同步';
+    pill.className = 'sync-pill online';
+  } catch (err) {
+    pill.textContent = `待重傳(${q.length})`;
+    pill.className = 'sync-pill offline';
+  }
+}
+
+// ==========================================
+// 統一事件委派（確保手機觸控 100% 靈敏反應）
+// ==========================================
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('button');
+  if (!target) return;
+
+  // 頂部分頁切換
+  if (target.dataset.tab) {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    target.classList.add('active');
+    const isInput = target.dataset.tab === 'input';
+    document.getElementById('tab-input').classList.toggle('hidden', !isInput);
+    document.getElementById('tab-board').classList.toggle('hidden', isInput);
+    if (!isInput) renderEmployeeBoard();
+    return;
+  }
+
+  // 階段切換（輸入頁）
+  if (target.dataset.stage) {
+    currentStage = target.dataset.stage;
+    document.getElementById('btnStageNursery').className = 'stage-btn' + (currentStage === 'nursery' ? ' active-nursery' : '');
+    document.getElementById('btnStageFinisher').className = 'stage-btn' + (currentStage === 'finisher' ? ' active-finisher' : '');
+    renderBarnCards();
+    return;
+  }
+
+  // 階段切換（看板頁）
+  if (target.dataset.bstage) {
+    boardStage = target.dataset.bstage;
+    document.getElementById('boardStageNursery').className = 'stage-btn' + (boardStage === 'nursery' ? ' active-nursery' : '');
+    document.getElementById('boardStageFinisher').className = 'stage-btn' + (boardStage === 'finisher' ? ' active-finisher' : '');
+    renderEmployeeBoard();
+    return;
+  }
+
+  // 關閉彈窗
+  if (target.dataset.closeModal) {
+    document.getElementById(target.dataset.closeModal).classList.remove('open');
+    return;
+  }
+
+  // 人員新增按鈕
+  if (target.id === 'btnAddStaff') { addNewStaff(); return; }
+  if (target.id === 'btnCancelStaff') {
+    document.getElementById('newStaffBox').classList.add('hidden');
+    renderStaffSelect();
+    return;
+  }
+
+  // 新入舍按鈕
+  if (target.id === 'btnOpenNewBatch') {
+    document.getElementById('nbStage').value = currentStage;
+    document.getElementById('nbInDate').value = document.getElementById('reportDate').value;
+    document.getElementById('modalNewBatch').classList.add('open');
+    return;
+  }
+
+  if (target.id === 'btnConfirmNewBatch') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') { showToast('請先新增並選擇填報人員！'); return; }
+    const stg = document.getElementById('nbStage').value;
+    const barnName = document.getElementById('nbBarn').value.trim();
+    const head = Number(document.getElementById('nbHead').value || 0);
+    const inD = document.getElementById('nbInDate').value;
+    const bD = document.getElementById('nbBirthDate').value || inD;
+    if (!barnName || head <= 0) { showToast('請填寫完整的棟舍編號與入舍頭數'); return; }
+
+    const barns = getBarns();
+    const newId = (stg === 'nursery' ? 'N_' : 'F_') + barnName + '_' + Date.now().toString().slice(-4);
+    barns.unshift({
+      id: newId, stage: stg, barn: barnName, inDate: inD, birthDate: bD,
+      initHead: head, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, status: 'active'
+    });
+    setBarns(barns);
+    enqueueEvent({
+      ts: new Date().toISOString(), date: inD, staff, stage: stg, barn: barnName,
+      type: '新入舍', deltaDead: 0, moveCount: head, targetBarn: barnName, note: `出生日:${bD}`
+    });
+    document.getElementById('modalNewBatch').classList.remove('open');
+    document.getElementById('nbBarn').value = '';
+    document.getElementById('nbHead').value = '';
+    renderBarnCards();
+    showToast(`✔ 已建立新入舍：${barnName} (${head}頭)`);
+    return;
+  }
+
+  // 一鍵確認其餘棟舍今日 0 死亡
+  if (target.id === 'btnConfirmAllZero') {
+    const barns = getBarns().filter(b => b.stage === currentStage && b.status === 'active');
+    barns.forEach(b => {
+      if (!dailyInputs[b.id]) zeroConfirmed[b.id] = true;
+    });
+    renderBarnCards();
+    showToast('✔ 已標記其餘棟舍今日 0 死亡');
+    return;
+  }
+
+  // 重傳暫存
+  if (target.id === 'btnRetrySync') {
+    flushSyncQueue();
+    showToast('🔄 正在重新同步暫存資料...');
+    return;
+  }
+
+  // 儲存今日死亡並同步
+  if (target.id === 'btnSaveDaily') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') {
+      showToast('⚠️ 請先在上方輸入並新增您的姓名！');
+      return;
+    }
+    const reportDate = document.getElementById('reportDate').value;
+    const barns = getBarns();
+    let updatedCount = 0;
+
+    barns.forEach(b => {
+      if (b.stage !== currentStage || b.status !== 'active') return;
+      const d = Number(dailyInputs[b.id] || 0);
+      const isZero = !!zeroConfirmed[b.id];
+      if (d > 0 || isZero) {
+        b.dead = (Number(b.dead) || 0) + d;
+        b.wkDeadBase = (Number(b.wkDeadBase) || 0) + d;
+        const ageWk = b.manualAge ? Number(b.manualAge) : calcAgeWeek(b.birthDate, reportDate, b.stage);
+        const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, ageWk);
+        const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+        const wkPct = denom > 0 ? ((b.wkDeadBase / denom) * 100) : 0;
+        const alertLevel = (wkPct > rPct && b.wkDeadBase > 0) ? '紅燈(>3σ)' : ((wkPct > yPct && b.wkDeadBase > 0) ? '黃燈(>1.5σ)' : '正常');
+
+        enqueueEvent({
+          ts: new Date().toISOString(), date: reportDate, staff,
+          stage: b.stage === 'nursery' ? '保育段' : '肉豬段',
+          barn: b.barn, ageWk, type: '每日死汰', deltaDead: d,
+          wkTotalDead: b.wkDeadBase, wkRatePct: wkPct.toFixed(2) + '%',
+          alertLevel, remainAlive: calcCurrentAlive(b),
+          survRate: calcSurvivalRate(b).toFixed(2) + '%'
+        });
+        dailyInputs[b.id] = 0;
+        zeroConfirmed[b.id] = false;
+        updatedCount++;
       }
     });
 
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: "success", inserted: records.length }))
-      .setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService
-      .createTextOutput(JSON.stringify({ status: "error", message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
+    if (updatedCount === 0) {
+      showToast('請先輸入死亡頭數或點擊「今日0死」確認');
+      return;
+    }
+    setBarns(barns);
+    renderBarnCards();
+    showToast(`💾 已儲存 ${updatedCount} 棟紀錄並同步！`);
+    return;
   }
-}</pre>
-          </div>
-        </div>
 
-        <!-- 方式二：Google 表單 formResponse 區塊 -->
-        <div id="panelGoogleForm" class="hidden space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-          <div>
-            <label for="gfUrlInput" class="block text-xs font-extrabold text-slate-700 mb-1">Google 表單提交網址（結尾 /viewform 改為 /formResponse）</label>
-            <input type="url" id="gfUrlInput" placeholder="https://docs.google.com/forms/d/e/1FAIpQLScxxxxxxxxxxxxxxxxx/formResponse"
-              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
-          </div>
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">紀錄日期 entry ID</label>
-              <input type="text" id="gfEntryDate" placeholder="entry.1000001" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">填報人 entry ID</label>
-              <input type="text" id="gfEntryOperator" placeholder="entry.1000002" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">飼養階段 entry ID</label>
-              <input type="text" id="gfEntryStage" placeholder="entry.1000003" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">棟舍編號 entry ID</label>
-              <input type="text" id="gfEntryBarn" placeholder="entry.1000004" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">當前週齡 entry ID</label>
-              <input type="text" id="gfEntryWeek" placeholder="entry.1000005" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">死亡頭數 entry ID</label>
-              <input type="text" id="gfEntryDeaths" placeholder="entry.1000006" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">當週死亡率% entry ID</label>
-              <input type="text" id="gfEntryRate" placeholder="entry.1000007" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">預警燈號 entry ID</label>
-              <input type="text" id="gfEntryStatus" placeholder="entry.1000008" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
-            </div>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button type="button" data-action="save-settings"
-            class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
-            💾 儲存雲端設定
-          </button>
-          <button type="button" data-action="test-sync"
-            class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
-            🚀 測試傳送一筆
-          </button>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- 瘦身版底部操作列（省空間 + 支援手機底部安全區） -->
-  <footer id="stickySubmitBar" class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg z-20 no-print safe-bottom-bar">
-    <div class="w-full px-2.5 sm:px-4 pt-2 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 text-xs sm:text-sm min-w-0">
-        <div class="whitespace-nowrap">
-          <span class="text-slate-500 font-semibold">合計：</span>
-          <strong id="footerTotalDeaths" class="text-base sm:text-lg font-black text-slate-900">0</strong>
-          <span class="text-slate-500 font-semibold">頭</span>
-        </div>
-        <div class="flex items-center gap-1">
-          <span id="footerYellowBadge" class="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-900 border border-yellow-300 text-[11px] font-extrabold whitespace-nowrap">黃 0</span>
-          <span id="footerRedBadge" class="px-1.5 py-0.5 rounded bg-red-100 text-red-900 border border-red-300 text-[11px] font-extrabold whitespace-nowrap">紅 0</span>
-        </div>
-      </div>
-
-      <button type="button" data-action="submit-daily" id="btnSubmitDaily"
-        class="px-4 sm:px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm shadow-md cursor-pointer whitespace-nowrap">
-        💾 儲存並同步 Google
-      </button>
-    </div>
-  </footer>
-
-  <script>
-    (function () {
-      "use strict";
-
-      // =========================================================================
-      // 1. 完整內建各棟各週齡死亡率閥值表
-      //    [黃燈/發病 1.5σ 閥值 %, 紅燈/嚴重 3.0σ 閥值 %]
-      // =========================================================================
-      const NURSERY_THRESHOLDS = {
-        "7-1A":  { 5:[0.27,0.38], 6:[0.87,1.39], 7:[2.03,3.13], 8:[1.98,2.94], 9:[3.28,5.03], 10:[0.99,1.51], 11:[1.00,1.46], 12:[1.20,1.90], 13:[0.74,1.17], 14:[0.58,0.92], 15:[0.10,0.15] },
-        "7-1B":  { 5:[0.55,0.81], 6:[1.34,2.03], 7:[1.74,2.62], 8:[3.34,5.00], 9:[2.62,4.01], 10:[1.10,1.63], 11:[0.55,0.81], 12:[0.58,0.93], 13:[1.09,1.74], 14:[0.73,1.16], 15:[0.15,0.23] },
-        "7-2A":  { 5:[0.29,0.47], 6:[2.33,3.72], 7:[2.99,4.65], 8:[5.52,8.66], 9:[2.53,3.84], 10:[1.19,1.80], 11:[0.99,1.51], 12:[0.84,1.28], 13:[0.83,1.31], 14:[0.44,0.70], 15:[0.17,0.26] },
-        "7-2B":  { 5:[1.28,1.98], 6:[1.89,3.02], 7:[2.37,3.63], 8:[1.92,2.70], 9:[2.22,3.31], 10:[0.87,1.31], 11:[0.87,1.31], 12:[0.52,0.70], 13:[0.23,0.32], 14:[0.00,0.00], 15:[0.12,0.12] },
-        "7-3A":  { 5:[1.05,1.66], 6:[1.45,2.33], 7:[1.31,1.92], 8:[2.65,3.95], 9:[2.35,3.49], 10:[0.70,1.05], 11:[0.51,0.81], 12:[0.87,1.40], 13:[0.73,1.16], 14:[0.29,0.47], 15:[0.15,0.23] },
-        "7-3B":  { 5:[0.22,0.35], 6:[1.02,1.63], 7:[2.01,3.14], 8:[1.83,2.79], 9:[2.41,3.72], 10:[1.08,1.69], 11:[0.73,1.16], 12:[0.99,1.51], 13:[0.86,1.25], 14:[0.83,1.31], 15:[0.00,0.00] },
-        "7-4A":  { 5:[0.00,0.00], 6:[0.93,1.46], 7:[1.60,2.38], 8:[2.73,4.13], 9:[3.00,4.49], 10:[1.22,1.92], 11:[0.41,0.59], 12:[0.58,0.93], 13:[0.58,0.93], 14:[0.69,1.03], 15:[0.18,0.26] },
-        "7-4B":  { 5:[1.31,2.09], 6:[0.84,1.28], 7:[3.08,4.83], 8:[1.83,2.61], 9:[1.98,3.02], 10:[0.96,1.40], 11:[0.64,0.99], 12:[0.49,0.76], 13:[0.36,0.58], 14:[0.51,0.81], 15:[0.00,0.00] },
-        "7-5A":  { 5:[0.52,0.78], 6:[2.22,3.49], 7:[2.97,4.53], 8:[2.02,3.02], 9:[1.25,1.86], 10:[1.28,1.98], 11:[0.45,0.67], 12:[0.44,0.70], 13:[0.87,1.40], 14:[0.58,0.93], 15:[0.00,0.00] },
-        "7-5B":  { 5:[0.36,0.58], 6:[2.51,3.95], 7:[1.61,2.44], 8:[2.15,3.11], 9:[2.46,3.81], 10:[1.28,1.98], 11:[0.70,1.05], 12:[1.80,2.85], 13:[0.29,0.47], 14:[0.67,1.02], 15:[0.00,0.00] },
-        "7-6A":  { 5:[0.58,0.93], 6:[1.64,2.63], 7:[2.19,3.46], 8:[1.63,2.50], 9:[0.93,1.37], 10:[1.03,1.60], 11:[0.87,1.40], 12:[1.02,1.63], 13:[0.55,0.81], 14:[0.00,0.00], 15:[0.52,0.78] },
-        "7-6B":  { 5:[0.58,0.93], 6:[1.10,1.72], 7:[1.63,2.48], 8:[1.99,3.08], 9:[2.09,3.23], 10:[1.32,2.06], 11:[0.70,1.05], 12:[0.41,0.58], 13:[0.44,0.70], 14:[0.87,1.40], 15:[0.64,0.90] },
-        "7-7A":  { 5:[1.16,1.86], 6:[1.74,2.78], 7:[2.49,3.66], 8:[1.40,2.09], 9:[1.72,2.67], 10:[0.55,0.81], 11:[0.58,0.93], 12:[1.02,1.63], 13:[0.36,0.58], 14:[0.93,1.45], 15:[0.00,0.00] },
-        "7-7B":  { 5:[1.07,1.67], 6:[2.19,3.46], 7:[1.29,1.95], 8:[1.98,3.02], 9:[2.05,3.23], 10:[1.24,1.98], 11:[1.02,1.63], 12:[0.80,1.28], 13:[0.29,0.47], 14:[0.29,0.47], 15:[0.00,0.00] },
-        "7-8A":  { 5:[0.29,0.47], 6:[1.26,2.00], 7:[1.22,1.74], 8:[1.83,2.79], 9:[1.05,1.57], 10:[0.84,1.28], 11:[0.83,1.31], 12:[0.58,0.93], 13:[0.41,0.58], 14:[0.58,0.93], 15:[0.00,0.00] },
-        "7-8B":  { 5:[0.73,1.16], 6:[1.60,2.56], 7:[1.40,2.09], 8:[2.24,3.37], 9:[0.87,1.22], 10:[0.74,1.05], 11:[0.41,0.58], 12:[0.70,1.05], 13:[0.65,1.05], 14:[0.47,0.73], 15:[1.40,2.09] },
-        "7-9A":  { 5:[0.51,0.81], 6:[1.16,1.86], 7:[3.02,4.59], 8:[2.62,3.84], 9:[1.48,2.09], 10:[1.37,2.15], 11:[1.74,2.79], 12:[1.22,1.92], 13:[1.25,1.95], 14:[0.44,0.70], 15:[0.29,0.47] },
-        "7-9B":  { 5:[0.90,1.42], 6:[0.78,1.22], 7:[2.65,4.13], 8:[4.13,6.40], 9:[2.27,3.31], 10:[0.87,1.22], 11:[1.34,2.03], 12:[1.51,2.38], 13:[1.16,1.86], 14:[0.00,0.00], 15:[0.23,0.23] },
-        "7-10A": { 5:[0.94,1.51], 6:[1.22,1.92], 7:[1.31,1.92], 8:[2.79,4.36], 9:[1.45,2.15], 10:[1.57,2.44], 11:[1.42,2.21], 12:[0.84,1.28], 13:[0.58,0.93], 14:[0.44,0.70], 15:[0.29,0.47] },
-        "7-10B": { 5:[0.44,0.70], 6:[1.13,1.74], 7:[1.66,2.44], 8:[1.42,2.03], 9:[1.60,2.38], 10:[1.25,1.86], 11:[1.48,2.27], 12:[1.08,1.69], 13:[0.73,1.16], 14:[0.29,0.47], 15:[0.44,0.70] },
-        "7月11日":{ 5:[0.31,0.44], 6:[1.06,1.63], 7:[1.82,2.73], 8:[1.08,1.51], 9:[2.06,3.20], 10:[0.74,1.05], 11:[1.50,2.24], 12:[1.53,2.44], 13:[0.29,0.47], 14:[0.70,0.70], 15:[0.70,0.70] },
-        "7-11A": { 5:[0.17,0.26], 6:[0.70,1.05], 7:[1.16,1.51], 8:[3.20,4.77], 9:[1.80,2.67], 10:[0.99,1.51], 11:[0.87,1.40], 12:[0.29,0.47], 13:[1.02,1.63], 14:[0.44,0.70], 15:[0.60,0.90] },
-        "16":    { 5:[0.34,0.54], 6:[0.90,1.44], 7:[1.35,2.09], 8:[1.37,1.85], 9:[2.92,4.50], 10:[0.69,0.92], 11:[1.05,1.55], 12:[0.53,0.83], 13:[0.68,1.08], 14:[1.13,1.80], 15:[0.23,0.29] },
-        "17":    { 5:[0.90,1.44], 6:[1.63,2.61], 7:[3.02,4.70], 8:[2.91,4.39], 9:[1.75,2.59], 10:[1.88,3.00], 11:[0.68,1.08], 12:[0.77,1.17], 13:[0.79,1.26], 14:[1.13,1.80], 15:[0.09,0.09] },
-        "18A":   { 5:[0.48,0.76], 6:[1.90,3.05], 7:[1.43,2.29], 8:[1.81,2.67], 9:[1.62,2.48], 10:[3.43,5.14], 11:[0.38,0.38], 12:[1.81,2.67], 13:[1.43,2.29], 14:[1.14,1.71], 15:[1.14,1.71] },
-        "18B":   { 5:[0.00,0.00], 6:[1.90,3.05], 7:[3.33,5.33], 8:[0.19,0.19], 9:[2.29,3.43], 10:[1.14,1.71], 11:[0.48,0.76], 12:[0.67,0.95], 13:[0.48,0.76], 14:[0.60,0.95], 15:[0.00,0.00] },
-        "19A":   { 5:[0.00,0.00], 6:[1.43,2.29], 7:[1.43,2.29], 8:[0.19,0.19], 9:[4.19,6.48], 10:[2.29,3.43], 11:[1.14,1.71], 12:[0.67,0.95], 13:[0.00,0.00], 14:[2.38,3.81], 15:[0.00,0.00] },
-        "19B":   { 5:[0.26,0.33], 6:[0.95,1.52], 7:[2.86,4.57], 8:[2.29,3.43], 9:[1.71,2.29], 10:[0.38,0.38], 11:[0.95,1.52], 12:[1.43,2.29], 13:[1.43,2.29], 14:[3.45,5.52], 15:[0.29,0.43] }
-      };
-
-      const FINISHER_THRESHOLDS = {
-        "20棟": { 13:[0.09,0.34], 14:[0.40,1.14], 15:[1.02,1.65], 16:[1.08,1.84], 17:[1.32,1.78], 18:[1.45,1.88], 19:[1.28,1.33], 20:[1.13,1.51], 21:[0.92,0.95], 22:[0.62,0.93], 23:[0.68,1.08], 24:[0.49,0.92], 25:[0.40,0.64], 26:[0.34,0.59], 27:[0.15,0.19], 28:[0.32,0.37], 29:[0.23,0.13], 30:[0.17,0.06], 31:[0.09,0.03], 32:[0.09,0.06], 33:[0.04,0.07], 34:[0.08,0.01], 35:[0.06,0.01] },
-        "21棟": { 13:[0.08,0.26], 14:[0.32,0.86], 15:[0.82,1.24], 16:[0.87,1.39], 17:[1.07,1.34], 18:[1.18,1.42], 19:[1.04,1.01], 20:[0.92,1.14], 21:[0.75,0.72], 22:[0.50,0.71], 23:[0.55,0.82], 24:[0.40,0.69], 25:[0.32,0.48], 26:[0.27,0.45], 27:[0.12,0.15], 28:[0.26,0.28], 29:[0.18,0.10], 30:[0.14,0.04], 31:[0.08,0.02], 32:[0.08,0.04], 33:[0.03,0.06], 34:[0.06,0.01], 35:[0.05,0.01] },
-        "22棟": { 13:[0.09,0.31], 14:[0.38,1.05], 15:[0.97,1.51], 16:[1.02,1.69], 17:[1.26,1.63], 18:[1.38,1.73], 19:[1.22,1.23], 20:[1.08,1.39], 21:[0.88,0.87], 22:[0.59,0.86], 23:[0.65,0.99], 24:[0.47,0.84], 25:[0.38,0.59], 26:[0.32,0.54], 27:[0.14,0.18], 28:[0.30,0.34], 29:[0.22,0.12], 30:[0.16,0.05], 31:[0.09,0.03], 32:[0.09,0.05], 33:[0.04,0.07], 34:[0.07,0.01], 35:[0.05,0.01] },
-        "23棟": { 13:[0.09,0.30], 14:[0.37,1.01], 15:[0.95,1.45], 16:[1.00,1.63], 17:[1.23,1.57], 18:[1.36,1.66], 19:[1.20,1.18], 20:[1.06,1.34], 21:[0.86,0.84], 22:[0.58,0.83], 23:[0.63,0.96], 24:[0.46,0.81], 25:[0.37,0.56], 26:[0.32,0.52], 27:[0.14,0.17], 28:[0.30,0.33], 29:[0.21,0.12], 30:[0.16,0.05], 31:[0.09,0.03], 32:[0.09,0.05], 33:[0.04,0.07], 34:[0.07,0.01], 35:[0.05,0.01] },
-        "24棟": { 13:[0.05,0.19], 14:[0.22,0.65], 15:[0.56,0.93], 16:[0.59,1.04], 17:[0.72,1.01], 18:[0.79,1.07], 19:[0.70,0.76], 20:[0.62,0.86], 21:[0.50,0.54], 22:[0.34,0.53], 23:[0.37,0.61], 24:[0.27,0.52], 25:[0.22,0.36], 26:[0.19,0.34], 27:[0.08,0.11], 28:[0.17,0.21], 29:[0.12,0.08], 30:[0.09,0.03], 31:[0.05,0.02], 32:[0.05,0.03], 33:[0.02,0.04], 34:[0.04,0.01], 35:[0.03,0.01] },
-        "25棟": { 13:[0.06,0.22], 14:[0.27,0.72], 15:[0.69,1.04], 16:[0.73,1.16], 17:[0.90,1.13], 18:[0.99,1.19], 19:[0.88,0.84], 20:[0.77,0.96], 21:[0.63,0.60], 22:[0.42,0.59], 23:[0.46,0.69], 24:[0.33,0.58], 25:[0.27,0.40], 26:[0.23,0.38], 27:[0.10,0.12], 28:[0.22,0.23], 29:[0.15,0.08], 30:[0.12,0.04], 31:[0.06,0.02], 32:[0.06,0.04], 33:[0.03,0.05], 34:[0.05,0.01], 35:[0.04,0.01] },
-        "26棟": { 13:[0.06,0.19], 14:[0.24,0.63], 15:[0.61,0.90], 16:[0.64,1.01], 17:[0.79,0.98], 18:[0.87,1.04], 19:[0.76,0.73], 20:[0.67,0.83], 21:[0.55,0.52], 22:[0.37,0.51], 23:[0.40,0.60], 24:[0.29,0.51], 25:[0.24,0.35], 26:[0.20,0.33], 27:[0.09,0.11], 28:[0.19,0.20], 29:[0.13,0.07], 30:[0.10,0.03], 31:[0.06,0.02], 32:[0.06,0.03], 33:[0.02,0.04], 34:[0.04,0.01], 35:[0.03,0.01] },
-        "27棟": { 13:[0.06,0.20], 14:[0.24,0.68], 15:[0.62,0.98], 16:[0.66,1.09], 17:[0.81,1.06], 18:[0.89,1.12], 19:[0.78,0.79], 20:[0.69,0.90], 21:[0.56,0.56], 22:[0.38,0.56], 23:[0.41,0.64], 24:[0.30,0.55], 25:[0.24,0.38], 26:[0.21,0.35], 27:[0.09,0.11], 28:[0.20,0.22], 29:[0.14,0.08], 30:[0.10,0.04], 31:[0.06,0.02], 32:[0.06,0.04], 33:[0.02,0.04], 34:[0.05,0.01], 35:[0.03,0.01] },
-        "28棟": { 13:[0.08,0.29], 14:[0.33,0.97], 15:[0.84,1.39], 16:[0.89,1.55], 17:[1.09,1.50], 18:[1.20,1.59], 19:[1.06,1.13], 20:[0.94,1.28], 21:[0.76,0.80], 22:[0.51,0.79], 23:[0.56,0.92], 24:[0.41,0.78], 25:[0.33,0.54], 26:[0.28,0.50], 27:[0.12,0.16], 28:[0.26,0.31], 29:[0.19,0.11], 30:[0.14,0.05], 31:[0.08,0.03], 32:[0.08,0.05], 33:[0.03,0.06], 34:[0.06,0.01], 35:[0.05,0.01] },
-        "29棟": { 13:[0.13,0.51], 14:[0.56,1.71], 15:[1.43,2.46], 16:[1.51,2.75], 17:[1.85,2.66], 18:[2.04,2.82], 19:[1.80,2.00], 20:[1.59,2.26], 21:[1.30,1.42], 22:[0.87,1.40], 23:[0.95,1.62], 24:[0.69,1.37], 25:[0.56,0.95], 26:[0.48,0.89], 27:[0.21,0.29], 28:[0.45,0.55], 29:[0.32,0.20], 30:[0.24,0.09], 31:[0.13,0.04], 32:[0.13,0.09], 33:[0.05,0.11], 34:[0.11,0.02], 35:[0.08,0.02] },
-        "30棟": { 13:[0.07,0.28], 14:[0.31,0.94], 15:[0.80,1.36], 16:[0.85,1.51], 17:[1.04,1.47], 18:[1.15,1.55], 19:[1.01,1.10], 20:[0.89,1.25], 21:[0.73,0.78], 22:[0.49,0.77], 23:[0.54,0.89], 24:[0.39,0.76], 25:[0.31,0.53], 26:[0.27,0.49], 27:[0.12,0.16], 28:[0.25,0.31], 29:[0.18,0.11], 30:[0.13,0.05], 31:[0.07,0.02], 32:[0.07,0.05], 33:[0.03,0.06], 34:[0.06,0.01], 35:[0.04,0.01] },
-        "31棟": { 13:[0.09,0.33], 14:[0.38,1.11], 15:[0.99,1.60], 16:[1.04,1.79], 17:[1.28,1.73], 18:[1.41,1.83], 19:[1.24,1.30], 20:[1.10,1.47], 21:[0.90,0.92], 22:[0.60,0.91], 23:[0.66,1.05], 24:[0.48,0.89], 25:[0.38,0.62], 26:[0.33,0.58], 27:[0.15,0.19], 28:[0.31,0.36], 29:[0.22,0.13], 30:[0.16,0.06], 31:[0.09,0.03], 32:[0.09,0.06], 33:[0.04,0.07], 34:[0.07,0.01], 35:[0.05,0.01] },
-        "32棟": { 13:[0.08,0.31], 14:[0.34,1.03], 15:[0.88,1.49], 16:[0.93,1.66], 17:[1.14,1.61], 18:[1.25,1.70], 19:[1.11,1.21], 20:[0.98,1.37], 21:[0.80,0.86], 22:[0.54,0.85], 23:[0.59,0.98], 24:[0.42,0.83], 25:[0.34,0.58], 26:[0.29,0.54], 27:[0.13,0.17], 28:[0.28,0.34], 29:[0.20,0.12], 30:[0.15,0.05], 31:[0.08,0.03], 32:[0.08,0.05], 33:[0.03,0.07], 34:[0.07,0.01], 35:[0.05,0.01] },
-        "33棟": { 13:[0.11,0.42], 14:[0.45,1.41], 15:[1.15,2.04], 16:[1.21,2.28], 17:[1.49,2.20], 18:[1.64,2.33], 19:[1.45,1.65], 20:[1.28,1.87], 21:[1.04,1.18], 22:[0.70,1.16], 23:[0.77,1.34], 24:[0.55,1.14], 25:[0.45,0.79], 26:[0.38,0.73], 27:[0.17,0.24], 28:[0.36,0.46], 29:[0.26,0.17], 30:[0.19,0.07], 31:[0.11,0.04], 32:[0.11,0.07], 33:[0.04,0.09], 34:[0.09,0.02], 35:[0.06,0.02] },
-        "34棟": { 13:[0.07,0.27], 14:[0.31,0.89], 15:[0.80,1.28], 16:[0.84,1.43], 17:[1.03,1.38], 18:[1.14,1.47], 19:[1.00,1.04], 20:[0.89,1.18], 21:[0.72,0.74], 22:[0.49,0.73], 23:[0.53,0.84], 24:[0.38,0.72], 25:[0.31,0.50], 26:[0.27,0.46], 27:[0.12,0.15], 28:[0.25,0.29], 29:[0.18,0.10], 30:[0.13,0.05], 31:[0.07,0.02], 32:[0.07,0.05], 33:[0.03,0.06], 34:[0.06,0.01], 35:[0.04,0.01] },
-        "35棟": { 13:[0.09,0.33], 14:[0.37,1.11], 15:[0.95,1.59], 16:[1.00,1.78], 17:[1.23,1.72], 18:[1.35,1.82], 19:[1.19,1.29], 20:[1.05,1.46], 21:[0.86,0.92], 22:[0.58,0.90], 23:[0.63,1.05], 24:[0.46,0.89], 25:[0.37,0.62], 26:[0.32,0.57], 27:[0.14,0.19], 28:[0.30,0.36], 29:[0.21,0.13], 30:[0.16,0.06], 31:[0.09,0.03], 32:[0.09,0.06], 33:[0.04,0.07], 34:[0.07,0.01], 35:[0.05,0.01] },
-        "36棟": { 13:[0.06,0.20], 14:[0.23,0.67], 15:[0.60,0.96], 16:[0.63,1.08], 17:[0.78,1.04], 18:[0.85,1.10], 19:[0.75,0.78], 20:[0.67,0.89], 21:[0.54,0.56], 22:[0.37,0.55], 23:[0.40,0.63], 24:[0.29,0.54], 25:[0.23,0.37], 26:[0.20,0.35], 27:[0.09,0.11], 28:[0.19,0.22], 29:[0.13,0.08], 30:[0.10,0.03], 31:[0.06,0.02], 32:[0.06,0.03], 33:[0.02,0.04], 34:[0.04,0.01], 35:[0.03,0.01] },
-        "37棟": { 13:[0.08,0.29], 14:[0.32,0.97], 15:[0.81,1.40], 16:[0.86,1.57], 17:[1.05,1.52], 18:[1.16,1.61], 19:[1.02,1.14], 20:[0.90,1.29], 21:[0.74,0.81], 22:[0.50,0.80], 23:[0.54,0.92], 24:[0.39,0.78], 25:[0.32,0.54], 26:[0.27,0.51], 27:[0.12,0.16], 28:[0.26,0.32], 29:[0.18,0.11], 30:[0.14,0.05], 31:[0.08,0.03], 32:[0.08,0.05], 33:[0.03,0.06], 34:[0.06,0.01], 35:[0.05,0.01] }
-      };
-
-      // =========================================================================
-      // 2. 預載入 Excel 在養批次資料（保育段 22 棟 + 肉豬段 16 棟）
-      // =========================================================================
-      const DEFAULT_BATCHES = [
-        { id: "N-7-3A",  stage: "保育段", barn: "7-3A",  inDate: "2026-09-20", birthDate: "2026-08-15", initHead: 1040, histDead: 418 },
-        { id: "N-7-3B",  stage: "保育段", barn: "7-3B",  inDate: "2026-09-24", birthDate: "2026-08-20", initHead: 1030, histDead: 270 },
-        { id: "N-7-5A",  stage: "保育段", barn: "7-5A",  inDate: "2026-10-01", birthDate: "2026-08-30", initHead: 1040, histDead: 338 },
-        { id: "N-7-5B",  stage: "保育段", barn: "7-5B",  inDate: "2026-10-03", birthDate: "2026-09-02", initHead: 1020, histDead: 196 },
-        { id: "N-7-6A",  stage: "保育段", barn: "7-6A",  inDate: "2026-10-08", birthDate: "2026-09-05", initHead: 1020, histDead: 280 },
-        { id: "N-7-6B",  stage: "保育段", barn: "7-6B",  inDate: "2026-10-13", birthDate: "2026-09-07", initHead: 1020, histDead: 266 },
-        { id: "N-7-7A",  stage: "保育段", barn: "7-7A",  inDate: "2026-10-13", birthDate: "2026-09-09", initHead: 983,  histDead: 285 },
-        { id: "N-7-7B",  stage: "保育段", barn: "7-7B",  inDate: "2026-10-19", birthDate: "2026-09-14", initHead: 1040, histDead: 280 },
-        { id: "N-7-8A",  stage: "保育段", barn: "7-8A",  inDate: "2026-10-20", birthDate: "2026-09-16", initHead: 984,  histDead: 311 },
-        { id: "N-7-8B",  stage: "保育段", barn: "7-8B",  inDate: "2026-10-20", birthDate: "2026-09-18", initHead: 968,  histDead: 272 },
-        { id: "N-7-9A",  stage: "保育段", barn: "7-9A",  inDate: "2026-10-27", birthDate: "2026-09-23", initHead: 1040, histDead: 148 },
-        { id: "N-7-9B",  stage: "保育段", barn: "7-9B",  inDate: "2026-10-27", birthDate: "2026-09-23", initHead: 980,  histDead: 142 },
-        { id: "N-18A",   stage: "保育段", barn: "18A",   inDate: "2026-11-02", birthDate: "2026-09-25", initHead: 585,  histDead: 102 },
-        { id: "N-18B",   stage: "保育段", barn: "18B",   inDate: "2026-11-07", birthDate: "2026-09-30", initHead: 607,  histDead: 61 },
-        { id: "N-19A",   stage: "保育段", barn: "19A",   inDate: "2026-11-07", birthDate: "2026-10-02", initHead: 600,  histDead: 53 },
-        { id: "N-19B",   stage: "保育段", barn: "19B",   inDate: "2026-11-11", birthDate: "2026-10-05", initHead: 600,  histDead: 53 },
-        { id: "N-7-10A", stage: "保育段", barn: "7-10A", inDate: "2026-11-11", birthDate: "2026-10-06", initHead: 989,  histDead: 69 },
-        { id: "N-7-10B", stage: "保育段", barn: "7-10B", inDate: "2026-11-17", birthDate: "2026-10-09", initHead: 1005, histDead: 30 },
-        { id: "N-7-11A", stage: "保育段", barn: "7-11A", inDate: "2026-11-20", birthDate: "2026-10-10", initHead: 1040, histDead: 8 },
-        { id: "N-7-1A",  stage: "保育段", barn: "7-1A",  inDate: "2026-11-20", birthDate: "2026-10-15", initHead: 1340, histDead: 8 },
-        { id: "N-7-1B",  stage: "保育段", barn: "7-1B",  inDate: "2026-11-27", birthDate: "2026-10-20", initHead: 1010, histDead: 1 },
-        { id: "N-7-2A",  stage: "保育段", barn: "7-2A",  inDate: "2026-11-27", birthDate: "2026-10-20", initHead: 210,  histDead: 2 },
-
-        { id: "F-25", stage: "肉豬段", barn: "25棟", inDate: "2026-11-23", birthDate: "2026-05-26", initHead: 1600, histDead: 11 },
-        { id: "F-24", stage: "肉豬段", barn: "24棟", inDate: "2026-11-14", birthDate: "2026-08-01", initHead: 2200, histDead: 265 },
-        { id: "F-33", stage: "肉豬段", barn: "33棟", inDate: "2026-11-09", birthDate: "2026-07-27", initHead: 1418, histDead: 75 },
-        { id: "F-32", stage: "肉豬段", barn: "32棟", inDate: "2026-11-05", birthDate: "2026-07-22", initHead: 1549, histDead: 67 },
-        { id: "F-35", stage: "肉豬段", barn: "35棟", inDate: "2026-10-29", birthDate: "2026-04-30", initHead: 1600, histDead: 2 },
-        { id: "F-21", stage: "肉豬段", barn: "21棟", inDate: "2026-10-28", birthDate: "2026-04-20", initHead: 1600, histDead: 1 },
-        { id: "F-27", stage: "肉豬段", barn: "27棟", inDate: "2026-10-28", birthDate: "2026-07-18", initHead: 2022, histDead: 149 },
-        { id: "F-34", stage: "肉豬段", barn: "34棟", inDate: "2026-10-24", birthDate: "2026-05-05", initHead: 1600, histDead: 18 },
-        { id: "F-28", stage: "肉豬段", barn: "28棟", inDate: "2026-10-12", birthDate: "2026-06-29", initHead: 2349, histDead: 347 },
-        { id: "F-23", stage: "肉豬段", barn: "23棟", inDate: "2026-10-05", birthDate: "2026-06-24", initHead: 2149, histDead: 119 },
-        { id: "F-22", stage: "肉豬段", barn: "22棟", inDate: "2026-09-25", birthDate: "2026-06-18", initHead: 1722, histDead: 179 },
-        { id: "F-30", stage: "肉豬段", barn: "30棟", inDate: "2026-09-18", birthDate: "2026-06-11", initHead: 2078, histDead: 332 },
-        { id: "F-26", stage: "肉豬段", barn: "26棟", inDate: "2026-09-04", birthDate: "2026-05-26", initHead: 2366, histDead: 478 },
-        { id: "F-36", stage: "肉豬段", barn: "36棟", inDate: "2026-08-06", birthDate: "2026-05-05", initHead: 1803, histDead: 108 },
-        { id: "F-37", stage: "肉豬段", barn: "37棟", inDate: "2026-08-03", birthDate: "2026-04-30", initHead: 2056, histDead: 67 },
-        { id: "F-20", stage: "肉豬段", barn: "20棟", inDate: "2026-07-30", birthDate: "2026-04-20", initHead: 1831, histDead: 191 }
-      ];
-
-      // =========================================================================
-      // 3. 應用程式狀態與 LocalStorage
-      // =========================================================================
-      const STORAGE_KEYS = {
-        BATCHES: "pig_farm_batches_v1",
-        LOGS: "pig_farm_logs_v1",
-        SETTINGS: "pig_farm_google_settings_v1",
-        WEEK_OVERRIDES: "pig_farm_week_overrides_v1",
-        REPORTERS: "pig_farm_reporters_v1",
-        LAST_REPORTER: "pig_farm_last_reporter_v1"
-      };
-
-      const state = {
-        batches: [],
-        logs: [],
-        weekOverrides: {},
-        reporters: [],
-        lastReporter: "",
-        activeStage: "保育段",
-        dashFilter: "ALL",
-        matrixStage: "保育段",
-        draftInputs: {},
-        draftNotes: {},
-        googleSettings: {
-          method: "apps_script",
-          gasUrl: "",
-          gfUrl: "",
-          entryDate: "",
-          entryOperator: "",
-          entryStage: "",
-          entryBarn: "",
-          entryWeek: "",
-          entryDeaths: "",
-          entryRate: "",
-          entryStatus: ""
-        }
-      };
-
-      function loadState() {
-        try {
-          const savedBatches = localStorage.getItem(STORAGE_KEYS.BATCHES);
-          state.batches = savedBatches ? JSON.parse(savedBatches) : JSON.parse(JSON.stringify(DEFAULT_BATCHES));
-
-          const savedLogs = localStorage.getItem(STORAGE_KEYS.LOGS);
-          state.logs = savedLogs ? JSON.parse(savedLogs) : [];
-
-          const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-          if (savedSettings) {
-            state.googleSettings = Object.assign({}, state.googleSettings, JSON.parse(savedSettings));
-          }
-
-          const savedOverrides = localStorage.getItem(STORAGE_KEYS.WEEK_OVERRIDES);
-          state.weekOverrides = savedOverrides ? JSON.parse(savedOverrides) : {};
-
-          const savedReporters = localStorage.getItem(STORAGE_KEYS.REPORTERS);
-          state.reporters = savedReporters ? JSON.parse(savedReporters) : [];
-
-          const savedLastRep = localStorage.getItem(STORAGE_KEYS.LAST_REPORTER);
-          state.lastReporter = savedLastRep || "";
-        } catch (err) {
-          console.error("讀取 localStorage 失敗:", err);
-          state.batches = JSON.parse(JSON.stringify(DEFAULT_BATCHES));
-        }
-      }
-
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEYS.BATCHES, JSON.stringify(state.batches));
-          localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(state.logs));
-          localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.googleSettings));
-          localStorage.setItem(STORAGE_KEYS.WEEK_OVERRIDES, JSON.stringify(state.weekOverrides));
-          localStorage.setItem(STORAGE_KEYS.REPORTERS, JSON.stringify(state.reporters));
-          localStorage.setItem(STORAGE_KEYS.LAST_REPORTER, state.lastReporter || "");
-        } catch (err) {
-          console.error("寫入 localStorage 失敗:", err);
-        }
-      }
-
-      // =========================================================================
-      // 4. 日期、週齡與各棟各週齡閥值查詢
-      // =========================================================================
-      function getTodayISO() {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, "0");
-        const d = String(now.getDate()).padStart(2, "0");
-        return `${y}-${m}-${d}`;
-      }
-
-      function parseISODate(isoStr) {
-        if (!isoStr) return new Date();
-        const parts = isoStr.split("-").map(Number);
-        return new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
-      }
-
-      function getWeekRange(isoDateStr) {
-        const dt = parseISODate(isoDateStr);
-        const day = dt.getDay();
-        const diffToMon = (day === 0 ? -6 : 1 - day);
-        const mon = new Date(dt);
-        mon.setDate(dt.getDate() + diffToMon);
-        const sun = new Date(mon);
-        sun.setDate(mon.getDate() + 6);
-        const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        return { start: fmt(mon), end: fmt(sun) };
-      }
-
-      function getBatchWeekAge(batch, targetDateISO) {
-        if (state.weekOverrides[batch.id] !== undefined) {
-          return Number(state.weekOverrides[batch.id]);
-        }
-        const birth = parseISODate(batch.birthDate);
-        const target = parseISODate(targetDateISO);
-        const diffDays = Math.floor((target - birth) / (1000 * 60 * 60 * 24));
-        const rawWeek = Math.floor(diffDays / 7) + 1;
-        if (batch.stage === "保育段") {
-          return Math.max(5, Math.min(15, rawWeek));
-        }
-        return Math.max(13, Math.min(35, rawWeek));
-      }
-
-      function getThresholdForBatch(batch, weekAge) {
-        if (batch.stage === "保育段") {
-          const table = NURSERY_THRESHOLDS[batch.barn];
-          if (table && table[weekAge]) {
-            return { yellow: table[weekAge][0], red: table[weekAge][1] };
-          }
-          return { yellow: 1.50, red: 3.00 };
-        } else {
-          const table = FINISHER_THRESHOLDS[batch.barn];
-          if (table && table[weekAge]) {
-            return { yellow: table[weekAge][0], red: table[weekAge][1] };
-          }
-          return { yellow: 0.80, red: 1.20 };
-        }
-      }
-
-      function getBatchStats(batch, targetDateISO, pendingTodayDeaths, evalMode) {
-        const weekAge = getBatchWeekAge(batch, targetDateISO);
-        const thresh = getThresholdForBatch(batch, weekAge);
-        const weekRange = getWeekRange(targetDateISO);
-
-        const allSavedLogs = state.logs.filter(l => l.batchId === batch.id);
-        const savedTotalDeaths = allSavedLogs.reduce((acc, l) => acc + Number(l.deaths || 0), 0);
-
-        const priorWeekSavedDeaths = allSavedLogs
-          .filter(l => l.date >= weekRange.start && l.date <= weekRange.end && l.date !== targetDateISO)
-          .reduce((acc, l) => acc + Number(l.deaths || 0), 0);
-
-        const existingSameDayLog = allSavedLogs.find(l => l.date === targetDateISO);
-        const effectiveTodayDeaths = pendingTodayDeaths !== undefined
-          ? Number(pendingTodayDeaths || 0)
-          : (existingSameDayLog ? Number(existingSameDayLog.deaths || 0) : 0);
-
-        const weekTotalDeaths = priorWeekSavedDeaths + effectiveTodayDeaths;
-        const weekMortalityPct = batch.initHead > 0 ? (weekTotalDeaths / batch.initHead) * 100 : 0;
-        const dailyMortalityPct = batch.initHead > 0 ? (effectiveTodayDeaths / batch.initHead) * 100 : 0;
-
-        let alertLevel = "normal";
-        let alertLabel = "✅ 正常";
-        let shortBadge = "✅ 正常";
-
-        if (evalMode === "daily") {
-          const dailyYellow = thresh.yellow / 7;
-          const dailyRed = thresh.red / 7;
-          if (effectiveTodayDeaths > 0 && dailyMortalityPct > dailyRed) {
-            alertLevel = "red";
-            alertLabel = "🚨 3σ 紅燈異常";
-            shortBadge = "🚨 異常";
-          } else if (effectiveTodayDeaths > 0 && dailyMortalityPct > dailyYellow) {
-            alertLevel = "yellow";
-            alertLabel = "⚠️ 1.5σ 黃燈警戒";
-            shortBadge = "⚠️ 警戒";
-          }
-        } else {
-          if (weekTotalDeaths > 0 && weekMortalityPct > thresh.red) {
-            alertLevel = "red";
-            alertLabel = "🚨 3σ 紅燈異常";
-            shortBadge = "🚨 異常";
-          } else if (weekTotalDeaths > 0 && weekMortalityPct > thresh.yellow) {
-            alertLevel = "yellow";
-            alertLabel = "⚠️ 1.5σ 黃燈警戒";
-            shortBadge = "⚠️ 警戒";
-          }
-        }
-
-        const adjustedSavedDeaths = savedTotalDeaths - (existingSameDayLog ? Number(existingSameDayLog.deaths || 0) : 0);
-        const totalCumDeaths = Number(batch.histDead || 0) + adjustedSavedDeaths + effectiveTodayDeaths;
-        const currentAlive = Math.max(0, Number(batch.initHead) - totalCumDeaths);
-        const survivalRate = batch.initHead > 0 ? (currentAlive / batch.initHead) * 100 : 0;
-
-        return {
-          weekAge,
-          thresh,
-          weekRange,
-          priorWeekSavedDeaths,
-          effectiveTodayDeaths,
-          weekTotalDeaths,
-          weekMortalityPct,
-          alertLevel,
-          alertLabel,
-          shortBadge,
-          totalCumDeaths,
-          currentAlive,
-          survivalRate
-        };
-      }
-
-      // =========================================================================
-      // 5. 填報人員名單管理
-      // =========================================================================
-      function renderReporterUI() {
-        const select = document.getElementById("reporterSelect");
-        const box = document.getElementById("newReporterBox");
-        if (!select) return;
-
-        if (state.reporters.length === 0) {
-          select.innerHTML = `
-            <option value="">-- 請先新增 --</option>
-            <option value="__ADD_NEW__">➕ 新增人員...</option>
-          `;
-          select.value = "";
-          if (box) box.classList.remove("hidden");
-        } else {
-          const opts = state.reporters.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
-          select.innerHTML = `${opts}<option value="__ADD_NEW__">➕ 新增人員...</option>`;
-          if (state.lastReporter && state.reporters.includes(state.lastReporter)) {
-            select.value = state.lastReporter;
-          } else {
-            select.value = state.reporters[0];
-            state.lastReporter = state.reporters[0];
-          }
-          if (box) box.classList.add("hidden");
-        }
-
-        renderSettingsReporterList();
-      }
-
-      function addNewReporter(rawName) {
-        const name = String(rawName || "").trim();
-        if (!name) {
-          showToast("請輸入填報人員姓名！", "warn");
-          return false;
-        }
-        if (!state.reporters.includes(name)) {
-          state.reporters.push(name);
-        }
-        state.lastReporter = name;
-        saveState();
-        renderReporterUI();
-        return true;
-      }
-
-      function removeReporter(name) {
-        state.reporters = state.reporters.filter(n => n !== name);
-        if (state.lastReporter === name) {
-          state.lastReporter = state.reporters[0] || "";
-        }
-        saveState();
-        renderReporterUI();
-        showToast(`已移除「${name}」`, "info");
-      }
-
-      function renderSettingsReporterList() {
-        const container = document.getElementById("reporterListContainer");
-        if (!container) return;
-        if (state.reporters.length === 0) {
-          container.innerHTML = `<span class="text-xs text-slate-400">目前名單為空，請於上方輸入新增人員。</span>`;
-          return;
-        }
-        container.innerHTML = state.reporters.map(name => `
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
-            <span>👤 ${escapeHtml(name)}</span>
-            <button type="button" data-action="remove-reporter" data-name="${escapeHtml(name)}"
-              class="text-rose-600 hover:text-rose-800 font-black px-1 cursor-pointer">✕</button>
-          </span>
-        `).join("");
-      }
-
-      function getSelectedReporter() {
-        const select = document.getElementById("reporterSelect");
-        if (select && select.value && select.value !== "__ADD_NEW__") {
-          return select.value;
-        }
-        const pendingInput = document.getElementById("newReporterInput");
-        if (pendingInput && pendingInput.value.trim()) {
-          const name = pendingInput.value.trim();
-          addNewReporter(name);
-          pendingInput.value = "";
-          return name;
-        }
-        return "";
-      }
-
-      // =========================================================================
-      // 6. 分頁切換與每日登錄雙端渲染（手機滿版卡片 + 桌面完整表格）
-      // =========================================================================
-      function switchTab(tabName) {
-        const tabs = ["entry", "dashboard", "matrix", "settings"];
-        tabs.forEach(t => {
-          const view = document.getElementById(`view-${t}`);
-          const btn = document.getElementById(`tab-${t}`);
-          if (view) view.classList.toggle("hidden", t !== tabName);
-          if (btn) {
-            if (t === tabName) {
-              btn.className = "tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-extrabold bg-emerald-600 text-white shadow text-center truncate cursor-pointer";
-            } else {
-              btn.className = "tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer";
-            }
-          }
-        });
-
-        const stickyBar = document.getElementById("stickySubmitBar");
-        if (stickyBar) {
-          stickyBar.classList.toggle("hidden", tabName !== "entry");
-        }
-
-        if (tabName === "dashboard") renderDashboard();
-        if (tabName === "matrix") {
-          renderBatchEditTable();
-          renderMatrixTable(state.matrixStage);
-        }
-        if (tabName === "settings") {
-          populateSettingsUI();
-          renderSettingsReporterList();
-        }
-      }
-
-      function setEntryStage(stage) {
-        state.activeStage = stage;
-        const btnNursery = document.getElementById("btnStageNursery");
-        const btnFinisher = document.getElementById("btnStageFinisher");
-        if (btnNursery && btnFinisher) {
-          if (stage === "保育段") {
-            btnNursery.className = "py-1.5 px-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white shadow-sm cursor-pointer";
-            btnFinisher.className = "py-1.5 px-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
-          } else {
-            btnFinisher.className = "py-1.5 px-1 rounded-md text-xs font-extrabold bg-blue-600 text-white shadow-sm cursor-pointer";
-            btnNursery.className = "py-1.5 px-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
-          }
-        }
-        renderEntryViews();
-      }
-
-      function renderEntryViews() {
-        const mobileContainer = document.getElementById("mobileEntryList");
-        const desktopTbody = document.getElementById("desktopEntryTableBody");
-        const titleEl = document.getElementById("entryTableTitle");
-        const weekBadge = document.getElementById("isoWeekBadge");
-
-        const targetDate = document.getElementById("logDateInput").value || getTodayISO();
-        const evalMode = document.getElementById("evalModeSelect").value;
-        const weekRange = getWeekRange(targetDate);
-
-        if (weekBadge) {
-          weekBadge.textContent = `本週：${weekRange.start}～${weekRange.end}`;
-        }
-
-        const filteredBatches = state.batches.filter(b => b.stage === state.activeStage);
-        if (titleEl) {
-          titleEl.textContent = `${state.activeStage}（${filteredBatches.length} 棟）`;
-        }
-
-        const minWeek = state.activeStage === "保育段" ? 5 : 13;
-        const maxWeek = state.activeStage === "保育段" ? 15 : 35;
-
-        let mobileHtml = "";
-        let desktopHtml = "";
-
-        filteredBatches.forEach(batch => {
-          const draftVal = state.draftInputs[batch.id];
-          const stats = getBatchStats(batch, targetDate, draftVal, evalMode);
-          const inputVal = draftVal !== undefined ? draftVal : (stats.effectiveTodayDeaths > 0 ? stats.effectiveTodayDeaths : "");
-          const noteVal = state.draftNotes[batch.id] || "";
-
-          let rowClass = "row-normal";
-          let badgeClass = "bg-slate-100 text-slate-700";
-          if (stats.alertLevel === "yellow") {
-            rowClass = "row-yellow";
-            badgeClass = "bg-amber-500 text-white shadow-sm";
-          } else if (stats.alertLevel === "red") {
-            rowClass = "row-red";
-            badgeClass = "bg-rose-600 text-white shadow-sm animate-pulse";
-          }
-
-          let weekOptions = "";
-          for (let w = minWeek; w <= maxWeek; w++) {
-            weekOptions += `<option value="${w}" ${w === stats.weekAge ? "selected" : ""}>${w}周</option>`;
-          }
-
-          // 1) 手機端滿版緊湊卡片列（無任何水平捲動，單手拇指快速點按）
-          mobileHtml += `
-            <div id="m-row-${batch.id}" class="${rowClass} px-2.5 py-2 transition-colors w-full">
-              <div class="flex items-center justify-between gap-1.5">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="font-black text-slate-900 text-base">${escapeHtml(batch.barn)}</span>
-                  <select data-action="change-week" data-batch-id="${batch.id}"
-                    class="px-1.5 py-0.5 rounded border border-slate-300 bg-white/90 text-xs font-extrabold text-slate-800">
-                    ${weekOptions}
-                  </select>
-                  <span class="text-[11px] text-slate-600 truncate">
-                    黃<b class="text-amber-800">${stats.thresh.yellow}%</b> / 紅<b class="text-rose-800">${stats.thresh.red}%</b>
-                  </span>
-                </div>
-                <span id="m-badge-${batch.id}" class="px-2 py-0.5 rounded text-[11px] font-extrabold whitespace-nowrap ${badgeClass}">
-                  ${stats.shortBadge}
-                </span>
-              </div>
-
-              <div class="mt-1.5 flex items-center justify-between gap-2">
-                <div id="m-rate-${batch.id}" class="text-[11px] font-bold text-slate-700 leading-tight">
-                  本週 <b>${stats.weekTotalDeaths}</b>頭 (${stats.weekMortalityPct.toFixed(2)}%)<br/>
-                  <span class="text-[10px] text-slate-500 font-normal">在養 ${stats.currentAlive} / 初始 ${batch.initHead}</span>
-                </div>
-
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="-1"
-                    class="w-10 h-9 rounded-lg bg-slate-200 active:bg-slate-400 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer select-none">
-                    −
-                  </button>
-                  <input type="number" min="0" inputmode="numeric" placeholder="0"
-                    data-batch-id="${batch.id}" value="${inputVal}"
-                    class="daily-death-input w-14 h-9 text-center rounded-lg border-2 border-slate-300 focus:border-emerald-600 bg-white font-black text-base text-slate-900 outline-none" />
-                  <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="1"
-                    class="w-10 h-9 rounded-lg bg-emerald-100 active:bg-emerald-300 text-emerald-900 font-black text-xl flex items-center justify-center cursor-pointer select-none">
-                    ＋
-                  </button>
-                </div>
-              </div>
-            </div>
-          `;
-
-          // 2) 桌面端完整表格列
-          desktopHtml += `
-            <tr id="d-row-${batch.id}" class="${rowClass} transition-colors">
-              <td class="py-2.5 px-3">
-                <div class="font-black text-slate-900 text-base">${escapeHtml(batch.barn)}</div>
-                <div class="text-[11px] text-slate-500">入豬：${batch.inDate}</div>
-              </td>
-              <td class="py-2.5 px-2 text-center">
-                <select data-action="change-week" data-batch-id="${batch.id}"
-                  class="px-2 py-1 rounded-lg border border-slate-300 bg-white/90 text-xs font-extrabold text-slate-800">
-                  ${weekOptions}
-                </select>
-              </td>
-              <td class="py-2.5 px-2 text-right text-xs">
-                <div class="font-bold text-slate-700">初始 ${batch.initHead.toLocaleString()}</div>
-                <div class="text-slate-500">在養 ${stats.currentAlive.toLocaleString()}</div>
-              </td>
-              <td class="py-2.5 px-3 text-xs">
-                <div class="flex flex-col gap-0.5">
-                  <span class="font-bold text-amber-800">黃燈 1.5σ：${stats.thresh.yellow.toFixed(2)}%</span>
-                  <span class="font-bold text-rose-800">紅燈 3.0σ：${stats.thresh.red.toFixed(2)}%</span>
-                </div>
-              </td>
-              <td class="py-2.5 px-3">
-                <div class="flex items-center justify-center gap-1.5">
-                  <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="-1"
-                    class="w-9 h-9 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 font-black text-lg flex items-center justify-center cursor-pointer select-none">
-                    −
-                  </button>
-                  <input type="number" min="0" inputmode="numeric" placeholder="0"
-                    data-batch-id="${batch.id}" value="${inputVal}"
-                    class="daily-death-input w-20 h-9 text-center rounded-lg border-2 border-slate-300 focus:border-emerald-600 bg-white font-black text-base text-slate-900 outline-none" />
-                  <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="1"
-                    class="w-9 h-9 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-black text-lg flex items-center justify-center cursor-pointer select-none">
-                    ＋
-                  </button>
-                </div>
-              </td>
-              <td class="py-2.5 px-3">
-                <div class="flex items-center gap-2">
-                  <span id="d-badge-${batch.id}" class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap ${badgeClass}">
-                    ${stats.alertLabel}
-                  </span>
-                  <span id="d-rate-${batch.id}" class="text-xs font-bold text-slate-700">
-                    本週 ${stats.weekTotalDeaths}頭 (${stats.weekMortalityPct.toFixed(2)}%)
-                  </span>
-                </div>
-              </td>
-              <td class="py-2.5 px-3">
-                <input type="text" data-batch-id="${batch.id}" value="${escapeHtml(noteVal)}" placeholder="異常原因備註..."
-                  class="daily-note-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white/90 text-xs" />
-              </td>
-            </tr>
-          `;
-        });
-
-        if (mobileContainer) mobileContainer.innerHTML = mobileHtml;
-        if (desktopTbody) desktopTbody.innerHTML = desktopHtml;
-        updateFooterSummary();
-      }
-
-      function syncBatchInputsAndVisuals(batchId, newValue) {
-        // 同步手機與桌面兩個輸入框的數值
-        document.querySelectorAll(`.daily-death-input[data-batch-id="${batchId}"]`).forEach(inp => {
-          if (document.activeElement !== inp) {
-            inp.value = newValue === undefined ? "" : newValue;
-          }
-        });
-
-        const batch = state.batches.find(b => b.id === batchId);
-        if (!batch) return;
-        const targetDate = document.getElementById("logDateInput").value || getTodayISO();
-        const evalMode = document.getElementById("evalModeSelect").value;
-        const stats = getBatchStats(batch, targetDate, state.draftInputs[batchId], evalMode);
-
-        // 更新手機卡片列樣式
-        const mRow = document.getElementById(`m-row-${batchId}`);
-        const mBadge = document.getElementById(`m-badge-${batchId}`);
-        const mRate = document.getElementById(`m-rate-${batchId}`);
-        if (mRow) {
-          mRow.classList.remove("row-normal", "row-yellow", "row-red");
-          mRow.classList.add(stats.alertLevel === "red" ? "row-red" : stats.alertLevel === "yellow" ? "row-yellow" : "row-normal");
-        }
-        if (mBadge) {
-          mBadge.className = "px-2 py-0.5 rounded text-[11px] font-extrabold whitespace-nowrap " +
-            (stats.alertLevel === "red" ? "bg-rose-600 text-white shadow-sm animate-pulse" :
-             stats.alertLevel === "yellow" ? "bg-amber-500 text-white shadow-sm" : "bg-slate-100 text-slate-700");
-          mBadge.textContent = stats.shortBadge;
-        }
-        if (mRate) {
-          mRate.innerHTML = `本週 <b>${stats.weekTotalDeaths}</b>頭 (${stats.weekMortalityPct.toFixed(2)}%)<br/><span class="text-[10px] text-slate-500 font-normal">在養 ${stats.currentAlive} / 初始 ${batch.initHead}</span>`;
-        }
-
-        // 更新桌面表格列樣式
-        const dRow = document.getElementById(`d-row-${batchId}`);
-        const dBadge = document.getElementById(`d-badge-${batchId}`);
-        const dRate = document.getElementById(`d-rate-${batchId}`);
-        if (dRow) {
-          dRow.classList.remove("row-normal", "row-yellow", "row-red");
-          dRow.classList.add(stats.alertLevel === "red" ? "row-red" : stats.alertLevel === "yellow" ? "row-yellow" : "row-normal");
-        }
-        if (dBadge) {
-          dBadge.className = "inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap " +
-            (stats.alertLevel === "red" ? "bg-rose-600 text-white shadow-sm animate-pulse" :
-             stats.alertLevel === "yellow" ? "bg-amber-500 text-white shadow-sm" : "bg-slate-100 text-slate-700");
-          dBadge.textContent = stats.alertLabel;
-        }
-        if (dRate) {
-          dRate.textContent = `本週 ${stats.weekTotalDeaths}頭 (${stats.weekMortalityPct.toFixed(2)}%)`;
-        }
-
-        updateFooterSummary();
-      }
-
-      function updateFooterSummary() {
-        const targetDate = document.getElementById("logDateInput").value || getTodayISO();
-        const evalMode = document.getElementById("evalModeSelect").value;
-        const filtered = state.batches.filter(b => b.stage === state.activeStage);
-
-        let totalInputDeaths = 0;
-        let yellowCount = 0;
-        let redCount = 0;
-
-        filtered.forEach(b => {
-          const stats = getBatchStats(b, targetDate, state.draftInputs[b.id], evalMode);
-          totalInputDeaths += stats.effectiveTodayDeaths;
-          if (stats.alertLevel === "yellow") yellowCount++;
-          if (stats.alertLevel === "red") redCount++;
-        });
-
-        const totalEl = document.getElementById("footerTotalDeaths");
-        const yEl = document.getElementById("footerYellowBadge");
-        const rEl = document.getElementById("footerRedBadge");
-        if (totalEl) totalEl.textContent = totalInputDeaths;
-        if (yEl) yEl.textContent = `黃 ${yellowCount}`;
-        if (rEl) rEl.textContent = `紅 ${redCount}`;
-      }
-
-      function renderHistoryTable() {
-        const tbody = document.getElementById("historyTableBody");
-        const countBadge = document.getElementById("historyCountBadge");
-        if (!tbody) return;
-
-        const sorted = [...state.logs].sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
-        if (countBadge) countBadge.textContent = `${sorted.length} 筆`;
-
-        if (sorted.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="9" class="py-4 text-center text-slate-400">尚無歷史紀錄，輸入上方死亡頭數並按底部「儲存並同步 Google」即可建立。</td></tr>`;
-          return;
-        }
-
-        tbody.innerHTML = sorted.slice(0, 40).map(log => {
-          const isRed = log.alertStatus && log.alertStatus.includes("紅燈");
-          const isYellow = log.alertStatus && log.alertStatus.includes("黃燈");
-          const pillClass = isRed
-            ? "bg-rose-100 text-rose-800 font-extrabold"
-            : isYellow
-              ? "bg-amber-100 text-amber-900 font-extrabold"
-              : "bg-emerald-50 text-emerald-700 font-bold";
-
-          return `
-            <tr class="hover:bg-slate-50">
-              <td class="py-1.5 px-2 font-semibold">${escapeHtml(log.date.slice(5))}</td>
-              <td class="py-1.5 px-2 font-black text-slate-900">${escapeHtml(log.barn)}</td>
-              <td class="py-1.5 px-2">${log.weekAge}周</td>
-              <td class="py-1.5 px-2 text-right font-extrabold">${log.deaths}</td>
-              <td class="py-1.5 px-2">${Number(log.weekMortalityPct).toFixed(2)}%</td>
-              <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded text-[11px] ${pillClass}">${isRed ? "🚨紅燈" : isYellow ? "⚠️黃燈" : "✅正常"}</span></td>
-              <td class="py-1.5 px-2">${escapeHtml(log.operator)}</td>
-              <td class="py-1.5 px-2">${log.synced ? "✅" : "⏳"}</td>
-              <td class="py-1.5 px-2 text-right">
-                <button type="button" data-action="delete-log" data-log-id="${escapeHtml(log.id)}"
-                  class="text-rose-600 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50 cursor-pointer">
-                  刪
-                </button>
-              </td>
-            </tr>
-          `;
-        }).join("");
-      }
-
-      // =========================================================================
-      // 7. 育成率儀表板渲染（100% 滿版自動貼合螢幕寬度）
-      // =========================================================================
-      function renderDashboard() {
-        const targetDate = document.getElementById("logDateInput").value || getTodayISO();
-        const evalMode = document.getElementById("evalModeSelect").value;
-        const sortBy = document.getElementById("dashSortBy")?.value || "barn";
-
-        ["ALL", "保育段", "肉豬段"].forEach(f => {
-          const btnId = f === "ALL" ? "dashFilterALL" : f === "保育段" ? "dashFilterNursery" : "dashFilterFinisher";
-          const btn = document.getElementById(btnId);
-          if (btn) {
-            btn.className = state.dashFilter === f
-              ? "px-2.5 py-1 rounded-md text-xs font-extrabold bg-slate-800 text-white cursor-pointer"
-              : "px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer";
-          }
-        });
-
-        let totalInit = 0, totalAlive = 0;
-        let nurInit = 0, nurAlive = 0;
-        let finInit = 0, finAlive = 0;
-        let yellowCount = 0, redCount = 0, todayDeathsSum = 0;
-
-        const enriched = state.batches.map(batch => {
-          const stats = getBatchStats(batch, targetDate, undefined, evalMode);
-          totalInit += batch.initHead;
-          totalAlive += stats.currentAlive;
-          todayDeathsSum += stats.effectiveTodayDeaths;
-
-          if (batch.stage === "保育段") {
-            nurInit += batch.initHead;
-            nurAlive += stats.currentAlive;
-          } else {
-            finInit += batch.initHead;
-            finAlive += stats.currentAlive;
-          }
-          if (stats.alertLevel === "yellow") yellowCount++;
-          if (stats.alertLevel === "red") redCount++;
-
-          return { batch, stats };
-        });
-
-        document.getElementById("kpiTotalAlive").textContent = `${totalAlive.toLocaleString()} 頭`;
-        document.getElementById("kpiTotalInit").textContent = `初始 ${totalInit.toLocaleString()}（全場 ${totalInit ? ((totalAlive / totalInit) * 100).toFixed(1) : 0}%）`;
-
-        const nurPct = nurInit ? (nurAlive / nurInit) * 100 : 0;
-        document.getElementById("kpiNurserySurvival").textContent = `${nurPct.toFixed(1)}%`;
-        document.getElementById("kpiNurseryDetail").textContent = `在養 ${nurAlive.toLocaleString()} / ${nurInit.toLocaleString()}`;
-
-        const finPct = finInit ? (finAlive / finInit) * 100 : 0;
-        document.getElementById("kpiFinisherSurvival").textContent = `${finPct.toFixed(1)}%`;
-        document.getElementById("kpiFinisherDetail").textContent = `在養 ${finAlive.toLocaleString()} / ${finInit.toLocaleString()}`;
-
-        document.getElementById("kpiYellowCount").innerHTML = `${yellowCount} <span class="text-[10px] font-bold">黃燈</span>`;
-        document.getElementById("kpiRedCount").innerHTML = `${redCount} <span class="text-[10px] font-bold">紅燈</span>`;
-        document.getElementById("kpiTodayDeaths").textContent = `${targetDate.slice(5)} 死亡：${todayDeathsSum} 頭`;
-
-        let list = enriched.filter(item => state.dashFilter === "ALL" || item.batch.stage === state.dashFilter);
-        if (sortBy === "survivalAsc") {
-          list.sort((a, b) => a.stats.survivalRate - b.stats.survivalRate);
-        } else if (sortBy === "survivalDesc") {
-          list.sort((a, b) => b.stats.survivalRate - a.stats.survivalRate);
-        } else if (sortBy === "alertDesc") {
-          const rank = { red: 3, yellow: 2, normal: 1 };
-          list.sort((a, b) => rank[b.stats.alertLevel] - rank[a.stats.alertLevel] || a.stats.survivalRate - b.stats.survivalRate);
-        }
-
-        const tbody = document.getElementById("dashboardTableBody");
-        if (!tbody) return;
-
-        tbody.innerHTML = list.map(({ batch, stats }) => {
-          const rowBg = stats.alertLevel === "red"
-            ? "bg-red-50"
-            : stats.alertLevel === "yellow"
-              ? "bg-yellow-50"
-              : "hover:bg-slate-50";
-
-          const barColor = stats.survivalRate >= 90
-            ? "bg-emerald-500"
-            : stats.survivalRate >= 80
-              ? "bg-amber-500"
-              : "bg-rose-600";
-
-          const stageTag = batch.stage === "保育段"
-            ? `<span class="text-[10px] px-1 rounded bg-emerald-100 text-emerald-800 font-bold">保</span>`
-            : `<span class="text-[10px] px-1 rounded bg-blue-100 text-blue-800 font-bold">肉</span>`;
-
-          const badgeHtml = stats.alertLevel === "red"
-            ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] sm:text-xs font-extrabold whitespace-nowrap">🚨紅燈</span>`
-            : stats.alertLevel === "yellow"
-              ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] sm:text-xs font-extrabold whitespace-nowrap">⚠️黃燈</span>`
-              : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] sm:text-xs font-bold whitespace-nowrap">正常</span>`;
-
-          return `
-            <tr class="${rowBg}">
-              <td class="py-2 px-1.5 sm:px-3 whitespace-nowrap">
-                <div class="flex items-center gap-1">
-                  ${stageTag}
-                  <span class="font-black text-slate-900 text-xs sm:text-sm">${escapeHtml(batch.barn)}</span>
-                </div>
-                <div class="text-[10px] text-slate-500">第${stats.weekAge}周</div>
-              </td>
-              <td class="py-2 px-1 sm:px-3 text-right whitespace-nowrap text-slate-600">${batch.initHead.toLocaleString()}</td>
-              <td class="py-2 px-1 sm:px-3 text-right whitespace-nowrap font-semibold text-rose-700">${stats.totalCumDeaths.toLocaleString()}</td>
-              <td class="py-2 px-1 sm:px-3 text-right whitespace-nowrap font-extrabold text-slate-900">${stats.currentAlive.toLocaleString()}</td>
-              <td class="py-2 px-1.5 sm:px-3">
-                <div class="flex items-center gap-1.5">
-                  <div class="flex-1 min-w-[36px] h-2 bg-slate-200 rounded-full overflow-hidden">
-                    <div class="h-full ${barColor}" style="width: ${Math.min(100, Math.max(0, stats.survivalRate)).toFixed(1)}%"></div>
-                  </div>
-                  <span class="font-black text-[11px] sm:text-xs whitespace-nowrap">${stats.survivalRate.toFixed(1)}%</span>
-                </div>
-              </td>
-              <td class="py-2 px-1 sm:px-3 text-right font-bold hidden sm:table-cell whitespace-nowrap">${stats.weekMortalityPct.toFixed(2)}%</td>
-              <td class="py-2 px-1.5 sm:px-3 text-center">${badgeHtml}</td>
-            </tr>
-          `;
-        }).join("");
-      }
-
-      function exportDashboardCSV() {
-        const targetDate = document.getElementById("logDateInput").value || getTodayISO();
-        const evalMode = document.getElementById("evalModeSelect").value;
-        const headers = ["階段", "棟舍", "目前週齡", "初始頭數", "累計死亡", "目前在養", "目前育成率(%)", "本週死亡率(%)", "黃燈閥值(%)", "紅燈閥值(%)", "預警狀態"];
-        const rows = state.batches.map(batch => {
-          const s = getBatchStats(batch, targetDate, undefined, evalMode);
-          return [
-            batch.stage,
-            batch.barn,
-            `第${s.weekAge}周`,
-            batch.initHead,
-            s.totalCumDeaths,
-            s.currentAlive,
-            s.survivalRate.toFixed(2),
-            s.weekMortalityPct.toFixed(2),
-            s.thresh.yellow.toFixed(2),
-            s.thresh.red.toFixed(2),
-            s.alertLabel
-          ].join(",");
-        });
-        const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
-        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `豬場各棟育成率與預警報表_${targetDate}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast("已匯出 CSV 報表！", "success");
-      }
-
-      function printDashboardReport() {
-        const meta = document.getElementById("printReportMeta");
-        if (meta) {
-          meta.textContent = `列印時間：${new Date().toLocaleString("zh-TW")} ｜ 基準日：${document.getElementById("logDateInput").value || getTodayISO()}`;
-        }
-        window.print();
-      }
-
-      // =========================================================================
-      // 8. 批次參數與週齡閥值總表渲染
-      // =========================================================================
-      function renderBatchEditTable() {
-        const tbody = document.getElementById("batchEditTableBody");
-        if (!tbody) return;
-        tbody.innerHTML = state.batches.map((b, idx) => `
-          <tr>
-            <td class="py-1.5 px-2 font-bold">${escapeHtml(b.stage)}</td>
-            <td class="py-1.5 px-2 font-black text-slate-900">${escapeHtml(b.barn)}</td>
-            <td class="py-1.5 px-2"><input type="date" id="edit-in-${idx}" value="${b.inDate}" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs" /></td>
-            <td class="py-1.5 px-2"><input type="date" id="edit-birth-${idx}" value="${b.birthDate}" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs" /></td>
-            <td class="py-1.5 px-2 text-right"><input type="number" id="edit-init-${idx}" value="${b.initHead}" class="w-16 text-right border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold" /></td>
-            <td class="py-1.5 px-2 text-right"><input type="number" id="edit-dead-${idx}" value="${b.histDead}" class="w-16 text-right border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold" /></td>
-            <td class="py-1.5 px-2 text-center">
-              <button type="button" data-action="save-batch-row" data-index="${idx}"
-                class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                存
-              </button>
-            </td>
-          </tr>
-        `).join("");
-      }
-
-      function renderMatrixTable(stage) {
-        state.matrixStage = stage;
-        const container = document.getElementById("matrixTableContainer");
-        const btnN = document.getElementById("btnMatrixNursery");
-        const btnF = document.getElementById("btnMatrixFinisher");
-        if (btnN && btnF) {
-          btnN.className = stage === "保育段"
-            ? "px-2.5 py-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white cursor-pointer"
-            : "px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer";
-          btnF.className = stage === "肉豬段"
-            ? "px-2.5 py-1 rounded-md text-xs font-extrabold bg-blue-600 text-white cursor-pointer"
-            : "px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer";
-        }
-        if (!container) return;
-
-        const isNursery = stage === "保育段";
-        const source = isNursery ? NURSERY_THRESHOLDS : FINISHER_THRESHOLDS;
-        const weeks = [];
-        for (let w = (isNursery ? 5 : 13); w <= (isNursery ? 15 : 35); w++) weeks.push(w);
-
-        let html = `<table class="w-full text-center border-collapse text-[11px] whitespace-nowrap"><thead><tr class="bg-slate-800 text-white">
-          <th class="py-1.5 px-2 sticky left-0 bg-slate-800 z-10 text-left">棟舍</th>`;
-        weeks.forEach(w => {
-          html += `<th class="py-1.5 px-2 border-l border-slate-700">第${w}周<br><span class="text-amber-300">黃</span> / <span class="text-rose-300">紅</span></th>`;
-        });
-        html += `</tr></thead><tbody class="divide-y divide-slate-200">`;
-
-        Object.keys(source).forEach(barn => {
-          html += `<tr class="hover:bg-slate-50"><td class="py-1.5 px-2 font-black text-slate-900 sticky left-0 bg-white border-r border-slate-200 text-left">${escapeHtml(barn)}</td>`;
-          weeks.forEach(w => {
-            const pair = source[barn][w] || [0, 0];
-            html += `<td class="py-1.5 px-2 border-l border-slate-100">
-              <span class="text-amber-700 font-bold">${pair[0].toFixed(2)}%</span> / <span class="text-rose-700 font-bold">${pair[1].toFixed(2)}%</span>
-            </td>`;
-          });
-          html += `</tr>`;
-        });
-        html += `</tbody></table>`;
-        container.innerHTML = html;
-      }
-
-      // =========================================================================
-      // 9. Google 試算表 / 表單串接與儲存提交
-      // =========================================================================
-      function populateSettingsUI() {
-        const s = state.googleSettings;
-        const radios = document.querySelectorAll('input[name="syncMethod"]');
-        radios.forEach(r => { r.checked = (r.value === s.method); });
-        toggleSyncMethodUI();
-
-        document.getElementById("gasUrlInput").value = s.gasUrl || "";
-        document.getElementById("gfUrlInput").value = s.gfUrl || "";
-        document.getElementById("gfEntryDate").value = s.entryDate || "";
-        document.getElementById("gfEntryOperator").value = s.entryOperator || "";
-        document.getElementById("gfEntryStage").value = s.entryStage || "";
-        document.getElementById("gfEntryBarn").value = s.entryBarn || "";
-        document.getElementById("gfEntryWeek").value = s.entryWeek || "";
-        document.getElementById("gfEntryDeaths").value = s.entryDeaths || "";
-        document.getElementById("gfEntryRate").value = s.entryRate || "";
-        document.getElementById("gfEntryStatus").value = s.entryStatus || "";
-        updateSyncBadges();
-      }
-
-      function toggleSyncMethodUI() {
-        const selected = document.querySelector('input[name="syncMethod"]:checked')?.value || "apps_script";
-        const panelGas = document.getElementById("panelAppsScript");
-        const panelForm = document.getElementById("panelGoogleForm");
-        const cardGas = document.getElementById("cardModeGas");
-        const cardForm = document.getElementById("cardModeForm");
-
-        if (selected === "apps_script") {
-          panelGas.classList.remove("hidden");
-          panelForm.classList.add("hidden");
-          cardGas.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer";
-          cardForm.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer";
-        } else {
-          panelForm.classList.remove("hidden");
-          panelGas.classList.add("hidden");
-          cardForm.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer";
-          cardGas.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer";
-        }
-      }
-
-      function updateSyncBadges() {
-        const s = state.googleSettings;
-        const isConfigured = (s.method === "apps_script" && s.gasUrl) || (s.method === "google_form" && s.gfUrl);
-        const badge = document.getElementById("syncBadge");
-        if (badge) {
-          badge.textContent = isConfigured ? "🟢 已連 Google" : "⚪ 本地儲存";
-          badge.className = isConfigured
-            ? "text-[11px] px-2 py-0.5 rounded-full bg-emerald-900/80 text-emerald-300 border border-emerald-600 font-bold whitespace-nowrap"
-            : "text-[11px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 font-bold whitespace-nowrap";
-        }
-      }
-
-      function saveGoogleSettings() {
-        const method = document.querySelector('input[name="syncMethod"]:checked')?.value || "apps_script";
-        state.googleSettings = {
-          method,
-          gasUrl: document.getElementById("gasUrlInput").value.trim(),
-          gfUrl: document.getElementById("gfUrlInput").value.trim(),
-          entryDate: document.getElementById("gfEntryDate").value.trim(),
-          entryOperator: document.getElementById("gfEntryOperator").value.trim(),
-          entryStage: document.getElementById("gfEntryStage").value.trim(),
-          entryBarn: document.getElementById("gfEntryBarn").value.trim(),
-          entryWeek: document.getElementById("gfEntryWeek").value.trim(),
-          entryDeaths: document.getElementById("gfEntryDeaths").value.trim(),
-          entryRate: document.getElementById("gfEntryRate").value.trim(),
-          entryStatus: document.getElementById("gfEntryStatus").value.trim()
-        };
-        saveState();
-        updateSyncBadges();
-        showToast("Google 雲端串接設定已儲存！", "success");
-      }
-
-      async function sendRecordsToGoogle(records) {
-        const s = state.googleSettings;
-        if (s.method === "apps_script" && s.gasUrl) {
-          await fetch(s.gasUrl, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ records })
-          });
-          return true;
-        }
-        if (s.method === "google_form" && s.gfUrl) {
-          for (const r of records) {
-            const formData = new URLSearchParams();
-            if (s.entryDate) formData.append(s.entryDate, r.date);
-            if (s.entryOperator) formData.append(s.entryOperator, r.operator);
-            if (s.entryStage) formData.append(s.entryStage, r.stage);
-            if (s.entryBarn) formData.append(s.entryBarn, r.barn);
-            if (s.entryWeek) formData.append(s.entryWeek, `第${r.weekAge}周`);
-            if (s.entryDeaths) formData.append(s.entryDeaths, String(r.deaths));
-            if (s.entryRate) formData.append(s.entryRate, `${r.weekMortalityPct}%`);
-            if (s.entryStatus) formData.append(s.entryStatus, r.alertStatus);
-
-            await fetch(s.gfUrl, {
-              method: "POST",
-              mode: "no-cors",
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body: formData.toString()
-            });
-          }
-          return true;
-        }
-        return false;
-      }
-
-      async function submitDailyRecords() {
-        const reporter = getSelectedReporter();
-        if (!reporter) {
-          const box = document.getElementById("newReporterBox");
-          const inp = document.getElementById("newReporterInput");
-          if (box) box.classList.remove("hidden");
-          if (inp) inp.focus();
-          showToast("請先輸入並新增「填報人員」姓名！", "warn");
-          return;
-        }
-
-        const logDate = document.getElementById("logDateInput").value || getTodayISO();
-        const evalMode = document.getElementById("evalModeSelect").value;
-        const stageBatches = state.batches.filter(b => b.stage === state.activeStage);
-
-        const recordsToSave = [];
-        stageBatches.forEach(batch => {
-          const draft = state.draftInputs[batch.id];
-          const existing = state.logs.find(l => l.batchId === batch.id && l.date === logDate);
-          if (draft !== undefined || existing) {
-            const deaths = draft !== undefined ? Number(draft || 0) : Number(existing.deaths || 0);
-            const stats = getBatchStats(batch, logDate, deaths, evalMode);
-            const note = state.draftNotes[batch.id] || (existing ? existing.note : "") || "";
-
-            recordsToSave.push({
-              id: `${logDate}_${batch.id}`,
-              date: logDate,
-              batchId: batch.id,
-              stage: batch.stage,
-              barn: batch.barn,
-              weekAge: stats.weekAge,
-              deaths,
-              weekMortalityPct: Number(stats.weekMortalityPct.toFixed(2)),
-              alertStatus: stats.alertLabel,
-              survivalRate: Number(stats.survivalRate.toFixed(2)),
-              operator: reporter,
-              note,
-              synced: false
-            });
-          }
-        });
-
-        if (recordsToSave.length === 0) {
-          showToast("請至少輸入一棟死亡頭數（無死亡可按「空白欄補 0」）！", "warn");
-          return;
-        }
-
-        let syncedOk = false;
-        try {
-          syncedOk = await sendRecordsToGoogle(recordsToSave);
-        } catch (err) {
-          console.error("Google 同步傳送錯誤:", err);
-        }
-
-        recordsToSave.forEach(rec => {
-          rec.synced = syncedOk;
-          const idx = state.logs.findIndex(l => l.id === rec.id);
-          if (idx >= 0) state.logs[idx] = rec;
-          else state.logs.push(rec);
-        });
-
-        stageBatches.forEach(b => {
-          delete state.draftInputs[b.id];
-          delete state.draftNotes[b.id];
-        });
-        saveState();
-        renderEntryViews();
-        renderHistoryTable();
-
-        if (syncedOk) {
-          showToast(`✅ 已儲存 ${recordsToSave.length} 棟紀錄並同步至 Google！`, "success");
-        } else {
-          showToast(`💾 已在本機儲存 ${recordsToSave.length} 棟紀錄（尚未設定 Google 網址）`, "info");
-        }
-      }
-
-      async function testGoogleSync() {
-        saveGoogleSettings();
-        const s = state.googleSettings;
-        if ((s.method === "apps_script" && !s.gasUrl) || (s.method === "google_form" && !s.gfUrl)) {
-          showToast("請先貼上 Google Apps Script 或 Google 表單網址！", "warn");
-          return;
-        }
-        const testPayload = [{
-          date: getTodayISO(),
-          operator: getSelectedReporter() || "系統測試員",
-          stage: "保育段",
-          barn: "7-1A (測試)",
-          weekAge: 8,
-          deaths: 1,
-          weekMortalityPct: 0.07,
-          alertStatus: "✅ 正常 (測試資料)",
-          survivalRate: 99.4,
-          note: "後台連線測試"
-        }];
-        try {
-          await sendRecordsToGoogle(testPayload);
-          showToast("🚀 測試資料已送出！請至 Google 試算表確認。", "success");
-        } catch (err) {
-          showToast("傳送失敗，請確認網址與權限設定。", "error");
-        }
-      }
-
-      function copyGasCode() {
-        const codeEl = document.getElementById("gasCodeBlock");
-        if (!codeEl) return;
-        const textarea = document.createElement("textarea");
-        textarea.value = codeEl.textContent;
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        try {
-          document.execCommand("copy");
-          showToast("📋 已複製 Google Apps Script 程式碼！", "success");
-        } catch (err) {
-          showToast("複製失敗，請手動選取程式碼。", "warn");
-        }
-        document.body.removeChild(textarea);
-      }
-
-      // =========================================================================
-      // 10. 全域事件委派監聽器
-      // =========================================================================
-      document.addEventListener("click", function (e) {
-        const actionBtn = e.target.closest("[data-action]");
-        if (!actionBtn) return;
-
-        const action = actionBtn.getAttribute("data-action");
-
-        if (action === "switch-tab") {
-          switchTab(actionBtn.getAttribute("data-tab"));
-        } else if (action === "set-stage") {
-          setEntryStage(actionBtn.getAttribute("data-stage"));
-        } else if (action === "open-add-reporter") {
-          const box = document.getElementById("newReporterBox");
-          const inp = document.getElementById("newReporterInput");
-          if (box) box.classList.remove("hidden");
-          if (inp) { inp.value = ""; inp.focus(); }
-        } else if (action === "confirm-add-reporter") {
-          const inp = document.getElementById("newReporterInput");
-          if (inp && addNewReporter(inp.value)) {
-            inp.value = "";
-            showToast(`已新增並選取「${state.lastReporter}」`, "success");
-          }
-        } else if (action === "settings-add-reporter") {
-          const inp = document.getElementById("settingsNewReporterInput");
-          if (inp && addNewReporter(inp.value)) {
-            inp.value = "";
-            showToast(`已將「${state.lastReporter}」加入名單`, "success");
-          }
-        } else if (action === "remove-reporter") {
-          removeReporter(actionBtn.getAttribute("data-name"));
-        } else if (action === "step-death") {
-          const batchId = actionBtn.getAttribute("data-batch-id");
-          const delta = Number(actionBtn.getAttribute("data-delta") || 0);
-          const anyInput = document.querySelector(`.daily-death-input[data-batch-id="${batchId}"]`);
-          const curVal = state.draftInputs[batchId] !== undefined
-            ? Number(state.draftInputs[batchId])
-            : (anyInput && anyInput.value !== "" ? Number(anyInput.value) : 0);
-          const nextVal = Math.max(0, curVal + delta);
-          state.draftInputs[batchId] = nextVal;
-          syncBatchInputsAndVisuals(batchId, nextVal);
-        } else if (action === "fill-zeros") {
-          const filtered = state.batches.filter(b => b.stage === state.activeStage);
-          filtered.forEach(b => {
-            if (state.draftInputs[b.id] === undefined) {
-              state.draftInputs[b.id] = 0;
-            }
-          });
-          renderEntryViews();
-          showToast("已將本頁空白欄全部補 0 頭", "info");
-        } else if (action === "clear-inputs") {
-          const filtered = state.batches.filter(b => b.stage === state.activeStage);
-          filtered.forEach(b => {
-            delete state.draftInputs[b.id];
-            delete state.draftNotes[b.id];
-          });
-          renderEntryViews();
-          showToast("已清空尚未儲存的輸入", "info");
-        } else if (action === "submit-daily") {
-          submitDailyRecords();
-        } else if (action === "delete-log") {
-          const logId = actionBtn.getAttribute("data-log-id");
-          state.logs = state.logs.filter(l => l.id !== logId);
-          saveState();
-          renderEntryViews();
-          renderHistoryTable();
-          showToast("已刪除該筆紀錄", "info");
-        } else if (action === "dash-filter") {
-          state.dashFilter = actionBtn.getAttribute("data-filter");
-          renderDashboard();
-        } else if (action === "export-csv") {
-          exportDashboardCSV();
-        } else if (action === "print-report") {
-          printDashboardReport();
-        } else if (action === "matrix-stage") {
-          renderMatrixTable(actionBtn.getAttribute("data-stage"));
-        } else if (action === "save-batch-row") {
-          const idx = Number(actionBtn.getAttribute("data-index"));
-          const b = state.batches[idx];
-          if (b) {
-            b.inDate = document.getElementById(`edit-in-${idx}`).value || b.inDate;
-            b.birthDate = document.getElementById(`edit-birth-${idx}`).value || b.birthDate;
-            b.initHead = Number(document.getElementById(`edit-init-${idx}`).value) || b.initHead;
-            b.histDead = Number(document.getElementById(`edit-dead-${idx}`).value) || 0;
-            delete state.weekOverrides[b.id];
-            saveState();
-            renderEntryViews();
-            showToast(`已更新「${b.barn}」批次資料`, "success");
-          }
-        } else if (action === "reset-batches") {
-          state.batches = JSON.parse(JSON.stringify(DEFAULT_BATCHES));
-          state.weekOverrides = {};
-          saveState();
-          renderBatchEditTable();
-          renderEntryViews();
-          showToast("已還原為預設在養批次", "info");
-        } else if (action === "copy-gas-code") {
-          copyGasCode();
-        } else if (action === "save-settings") {
-          saveGoogleSettings();
-        } else if (action === "test-sync") {
-          testGoogleSync();
-        }
+  // 卡片內操作按鈕
+  const action = target.dataset.action;
+  const id = target.dataset.id;
+  if (!action || !id) return;
+
+  if (action === 'plus') {
+    dailyInputs[id] = Number(dailyInputs[id] || 0) + 1;
+    zeroConfirmed[id] = true;
+    renderBarnCards();
+  } else if (action === 'minus') {
+    dailyInputs[id] = Math.max(0, Number(dailyInputs[id] || 0) - 1);
+    renderBarnCards();
+  } else if (action === 'zero-ok') {
+    zeroConfirmed[id] = !zeroConfirmed[id];
+    renderBarnCards();
+  } else if (action === 'move-grade' || action === 'move-finisher' || action === 'sell-pig') {
+    openMoveModal(action, id);
+  } else if (action === 'open-clear') {
+    openClearModal(id);
+  } else if (action === 'confirm-move') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') { showToast('請先新增並選擇填報人員！'); return; }
+    const reportDate = document.getElementById('reportDate').value;
+    const mtype = target.dataset.mtype;
+    const cnt = Number(document.getElementById('mvCount')?.value || 0);
+    const barns = getBarns();
+    const src = barns.find(x => x.id === id);
+    if (!src || cnt <= 0 || cnt > calcCurrentAlive(src)) {
+      showToast('頭數輸入不正確或超過目前在養數');
+      return;
+    }
+
+    if (mtype === 'grade') {
+      const tgtId = document.getElementById('mvTarget').value;
+      const tgt = barns.find(x => x.id === tgtId);
+      if (!tgt) return;
+      src.outHead = (Number(src.outHead) || 0) + cnt;
+      tgt.gradeIn = (Number(tgt.gradeIn) || 0) + cnt;
+      enqueueEvent({
+        ts: new Date().toISOString(), date: reportDate, staff,
+        stage: src.stage === 'nursery' ? '保育段' : '肉豬段',
+        barn: src.barn, type: '留級移棟', deltaDead: 0, moveCount: cnt,
+        targetBarn: tgt.barn, remainAlive: calcCurrentAlive(src)
       });
-
-      document.addEventListener("input", function (e) {
-        const target = e.target;
-        if (target.classList.contains("daily-death-input")) {
-          const batchId = target.getAttribute("data-batch-id");
-          if (target.value === "") {
-            delete state.draftInputs[batchId];
-            syncBatchInputsAndVisuals(batchId, undefined);
-          } else {
-            const val = Math.max(0, Number(target.value));
-            state.draftInputs[batchId] = val;
-            syncBatchInputsAndVisuals(batchId, val);
-          }
-        } else if (target.classList.contains("daily-note-input")) {
-          const batchId = target.getAttribute("data-batch-id");
-          state.draftNotes[batchId] = target.value;
-        }
-      });
-
-      document.addEventListener("change", function (e) {
-        const target = e.target;
-        if (target.id === "reporterSelect") {
-          if (target.value === "__ADD_NEW__") {
-            const box = document.getElementById("newReporterBox");
-            const inp = document.getElementById("newReporterInput");
-            if (box) box.classList.remove("hidden");
-            if (inp) { inp.value = ""; inp.focus(); }
-            target.value = state.lastReporter && state.reporters.includes(state.lastReporter) ? state.lastReporter : "";
-          } else if (target.value) {
-            state.lastReporter = target.value;
-            saveState();
-            const box = document.getElementById("newReporterBox");
-            if (box) box.classList.add("hidden");
-          }
-        } else if (target.id === "logDateInput" || target.id === "evalModeSelect") {
-          renderEntryViews();
-          if (!document.getElementById("view-dashboard").classList.contains("hidden")) {
-            renderDashboard();
-          }
-        } else if (target.id === "dashSortBy") {
-          renderDashboard();
-        } else if (target.name === "syncMethod") {
-          toggleSyncMethodUI();
-        } else if (target.getAttribute("data-action") === "change-week") {
-          const batchId = target.getAttribute("data-batch-id");
-          state.weekOverrides[batchId] = Number(target.value);
-          saveState();
-          renderEntryViews();
-        }
-      });
-
-      document.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") {
-          if (e.target.id === "newReporterInput") {
-            e.preventDefault();
-            if (addNewReporter(e.target.value)) {
-              e.target.value = "";
-              showToast(`已新增並選取「${state.lastReporter}」`, "success");
-            }
-          } else if (e.target.id === "settingsNewReporterInput") {
-            e.preventDefault();
-            if (addNewReporter(e.target.value)) {
-              e.target.value = "";
-              showToast(`已將「${state.lastReporter}」加入名單`, "success");
-            }
-          }
-        }
-      });
-
-      function escapeHtml(str) {
-        return String(str || "")
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;")
-          .replace(/'/g, "&#39;");
+      showToast(`✔ ${src.barn} 留級 ${cnt} 頭已移入 ${tgt.barn}`);
+    } else if (mtype === 'finisher') {
+      const tgtVal = document.getElementById('mvTarget').value;
+      let tgtName = '';
+      if (tgtVal === '__NEW_FIN__') {
+        tgtName = document.getElementById('mvNewFinName').value.trim();
+        if (!tgtName) { showToast('請輸入新肉豬棟舍編號'); return; }
+        barns.unshift({
+          id: 'F_' + tgtName + '_' + Date.now().toString().slice(-4),
+          stage: 'finisher', barn: tgtName, inDate: reportDate, birthDate: src.birthDate,
+          initHead: cnt, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, status: 'active'
+        });
+      } else {
+        const tgt = barns.find(x => x.id === tgtVal);
+        if (!tgt) return;
+        tgtName = tgt.barn;
+        tgt.initHead = (Number(tgt.initHead) || 0) + cnt;
       }
-
-      function showToast(message, type) {
-        const container = document.getElementById("toastContainer");
-        if (!container) return;
-        const colors = {
-          success: "bg-emerald-700 text-white border-emerald-500",
-          warn: "bg-amber-600 text-white border-amber-400",
-          error: "bg-rose-700 text-white border-rose-500",
-          info: "bg-slate-800 text-white border-slate-600"
-        };
-        const toast = document.createElement("div");
-        toast.className = `pointer-events-auto px-3 py-2 rounded-xl shadow-lg border text-xs sm:text-sm font-bold transition-all ${colors[type] || colors.info}`;
-        toast.textContent = message;
-        container.appendChild(toast);
-        setTimeout(() => {
-          toast.style.opacity = "0";
-          setTimeout(() => toast.remove(), 300);
-        }, 3200);
-      }
-
-      window.addEventListener("DOMContentLoaded", function () {
-        loadState();
-        const dateInput = document.getElementById("logDateInput");
-        if (dateInput) dateInput.value = getTodayISO();
-        renderReporterUI();
-        populateSettingsUI();
-        setEntryStage("保育段");
-        renderHistoryTable();
+      src.outHead = (Number(src.outHead) || 0) + cnt;
+      enqueueEvent({
+        ts: new Date().toISOString(), date: reportDate, staff,
+        stage: '保育段', barn: src.barn, type: '轉入肉豬', deltaDead: 0,
+        moveCount: cnt, targetBarn: tgtName, remainAlive: calcCurrentAlive(src)
       });
-    })();
-  </script>
+      showToast(`✔ ${src.barn} 已轉出 ${cnt} 頭至肉豬 ${tgtName}`);
+    } else if (mtype === 'sell') {
+      src.outHead = (Number(src.outHead) || 0) + cnt;
+      enqueueEvent({
+        ts: new Date().toISOString(), date: reportDate, staff,
+        stage: '肉豬段', barn: src.barn, type: '肉豬出售', deltaDead: 0,
+        moveCount: cnt, targetBarn: '出豬銷售', remainAlive: calcCurrentAlive(src)
+      });
+      showToast(`✔ ${src.barn} 已登錄出售 ${cnt} 頭`);
+    }
+
+    setBarns(barns);
+    document.getElementById('modalMove').classList.remove('open');
+    renderBarnCards();
+  } else if (action === 'confirm-clear') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') { showToast('請先新增並選擇填報人員！'); return; }
+    const reportDate = document.getElementById('reportDate').value;
+    const barns = getBarns();
+    const src = barns.find(x => x.id === id);
+    if (!src) return;
+
+    const m = Number(document.getElementById('clrMainOut')?.value || 0);
+    const g = Number(document.getElementById('clrGrade')?.value || 0);
+    const e = Number(document.getElementById('clrEuth')?.value || 0);
+    const l = Number(document.getElementById('clrLost')?.value || 0);
+    const rem = calcCurrentAlive(src);
+    if (m + g + e + l !== rem) { showToast('剩餘頭數分配尚未歸零'); return; }
+
+    let targetDesc = [];
+    if (m > 0) {
+      src.outHead = (Number(src.outHead) || 0) + m;
+      if (src.stage === 'nursery') {
+        const finId = document.getElementById('clrFinTarget')?.value;
+        const finBarn = barns.find(x => x.id === finId);
+        if (finBarn) {
+          finBarn.initHead = (Number(finBarn.initHead) || 0) + m;
+          targetDesc.push(`轉肉豬${finBarn.barn}:${m}頭`);
+        }
+      } else {
+        targetDesc.push(`出售:${m}頭`);
+      }
+    }
+    if (g > 0) {
+      src.outHead = (Number(src.outHead) || 0) + g;
+      const gId = document.getElementById('clrGradeTarget')?.value;
+      const gBarn = barns.find(x => x.id === gId);
+      if (gBarn) {
+        gBarn.gradeIn = (Number(gBarn.gradeIn) || 0) + g;
+        targetDesc.push(`留級至${gBarn.barn}:${g}頭`);
+      }
+    }
+    if (e > 0) {
+      src.euth = (Number(src.euth) || 0) + e;
+      targetDesc.push(`安樂死:${e}頭`);
+    }
+    if (l > 0) {
+      src.lost = (Number(src.lost) || 0) + l;
+      targetDesc.push(`遺失:${l}頭`);
+    }
+    src.status = 'cleared';
+    src.clearDate = reportDate;
+
+    enqueueEvent({
+      ts: new Date().toISOString(), date: reportDate, staff,
+      stage: src.stage === 'nursery' ? '保育段' : '肉豬段',
+      barn: src.barn, type: '棟舍出清歸零', deltaDead: e,
+      moveCount: rem, targetBarn: targetDesc.join(' / '), remainAlive: 0,
+      survRate: calcSurvivalRate(src).toFixed(2) + '%'
+    });
+
+    setBarns(barns);
+    document.getElementById('modalClear').classList.remove('open');
+    renderBarnCards();
+    showToast(`🧹 ${src.barn} 已完成去向結算並出清歸零！`);
+  }
+});
+
+// 直接輸入數字 & 週齡下拉 & 人員新增下拉
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.id === 'staffSelect') {
+    if (t.value === '__ADD_NEW__') {
+      document.getElementById('newStaffBox').classList.remove('hidden');
+      document.getElementById('btnCancelStaff').classList.remove('hidden');
+      document.getElementById('newStaffInput').focus();
+    } else if (t.value) {
+      localStorage.setItem('pigfarm_last_staff', t.value);
+    }
+    return;
+  }
+  if (t.id === 'reportDate') {
+    renderBarnCards();
+    return;
+  }
+  if (t.dataset.action === 'input-dead') {
+    const id = t.dataset.id;
+    dailyInputs[id] = Math.max(0, Math.floor(Number(t.value || 0)));
+    zeroConfirmed[id] = true;
+    renderBarnCards();
+  } else if (t.dataset.action === 'change-age') {
+    const id = t.dataset.id;
+    const barns = getBarns();
+    const b = barns.find(x => x.id === id);
+    if (b) {
+      b.manualAge = Number(t.value);
+      setBarns(barns);
+      renderBarnCards();
+    }
+  }
+});
+
+document.getElementById('newStaffInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') addNewStaff();
+});
+
+window.addEventListener('online', flushSyncQueue);
+window.addEventListener('offline', flushSyncQueue);
+
+// 初始化
+(function init() {
+  const today = new Date().toISOString().slice(0, 10);
+  document.getElementById('reportDate').value = today;
+  renderStaffSelect();
+  renderBarnCards();
+  flushSyncQueue();
+})();
+</script>
 </body>
 </html>
