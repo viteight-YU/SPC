@@ -2,16 +2,24 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>豬場每日死汰登錄與育成率儀表板</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <style>
-    body {
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
       font-family: 'Inter', 'Noto Sans TC', sans-serif;
-      background-color: #f8fafc;
+      background-color: #f1f5f9;
       color: #0f172a;
       -webkit-tap-highlight-color: transparent;
     }
@@ -42,11 +50,15 @@
       background-color: #fecaca !important;
       border-left: 6px solid #dc2626 !important;
     }
+    /* 底部安全區域內距 */
+    .safe-bottom-bar {
+      padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    }
     @media print {
       body {
         background: #ffffff !important;
         color: #000000 !important;
-        font-size: 10.5pt;
+        font-size: 10pt;
       }
       .no-print {
         display: none !important;
@@ -72,169 +84,164 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col pb-28">
+<body class="min-h-screen flex flex-col pb-20 sm:pb-24">
 
-  <!-- 頂部導覽列 -->
-  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 no-print">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-2.5">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl">🐷</span>
-            <div>
-              <h1 class="text-base sm:text-xl font-extrabold tracking-tight">豬場每日死汰與育成率管理系統</h1>
-              <p class="text-[11px] sm:text-xs text-slate-300">各棟各週齡死亡率閥值自動判定（1.5σ 反黃 / 3.0σ 反紅）</p>
-            </div>
-          </div>
-          <div id="syncBadgeMobile" class="md:hidden text-[11px] px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 font-bold">
-            ⚪ 本地儲存
-          </div>
+  <!-- 極簡緊湊型頂部導覽列（手機端單行省空間，不佔用捲動高度） -->
+  <header class="bg-slate-900 text-white shadow no-print w-full">
+    <div class="w-full px-2 sm:px-4 py-1.5 sm:py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-1.5">
+      <!-- 標題列：手機端極簡單行 -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <span class="text-lg sm:text-2xl leading-none">🐷</span>
+          <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">豬場每日死汰與育成率系統</h1>
+          <span class="hidden md:inline-block text-xs text-slate-400 ml-1">（1.5σ 反黃 / 3.0σ 反紅）</span>
         </div>
-
-        <!-- 四大分頁切換按鈕 -->
-        <nav class="flex flex-wrap items-center gap-1.5 sm:gap-2" id="mainNavTabs">
-          <button type="button" data-action="switch-tab" data-tab="entry" id="tab-entry"
-            class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow cursor-pointer">
-            📝 每日死汰登錄
-          </button>
-          <button type="button" data-action="switch-tab" data-tab="dashboard" id="tab-dashboard"
-            class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">
-            📊 各棟育成率儀表板
-          </button>
-          <button type="button" data-action="switch-tab" data-tab="matrix" id="tab-matrix"
-            class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">
-            📋 週齡閥值總表
-          </button>
-          <button type="button" data-action="switch-tab" data-tab="settings" id="tab-settings"
-            class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">
-            ⚙️ Google 串接設定
-          </button>
-          <div id="syncBadgeDesktop" class="hidden md:flex items-center text-xs px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 ml-1 font-semibold">
-            ⚪ 尚未設定 Google 雲端網址
-          </div>
-        </nav>
+        <div id="syncBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 font-bold whitespace-nowrap">
+          ⚪ 本地儲存
+        </div>
       </div>
+
+      <!-- 四大分頁按鈕：手機端 4 格等寬單排，零捲動一眼切換 -->
+      <nav class="grid grid-cols-4 lg:flex items-center gap-1 sm:gap-1.5 w-full lg:w-auto" id="mainNavTabs">
+        <button type="button" data-action="switch-tab" data-tab="entry" id="tab-entry"
+          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-extrabold bg-emerald-600 text-white shadow text-center truncate cursor-pointer">
+          📝 每日登錄
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="dashboard" id="tab-dashboard"
+          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer">
+          📊 育成儀表板
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="matrix" id="tab-matrix"
+          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer">
+          📋 週齡閥值
+        </button>
+        <button type="button" data-action="switch-tab" data-tab="settings" id="tab-settings"
+          class="tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer">
+          ⚙️ Google串接
+        </button>
+      </nav>
     </div>
   </header>
 
   <!-- 訊息提示 Toast 容器 -->
-  <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <div id="toastContainer" class="fixed top-12 right-2 left-2 sm:left-auto sm:right-4 z-50 flex flex-col gap-1.5 sm:max-w-sm pointer-events-none"></div>
 
-  <!-- 主內容區 -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-5">
+  <!-- 主內容區：100% 滿版寬度 -->
+  <main class="flex-1 w-full px-0 sm:px-3 pt-1.5 sm:pt-3">
 
     <!-- =================================================================== -->
     <!-- 分頁 1：每日死汰登錄                                                 -->
     <!-- =================================================================== -->
-    <section id="view-entry" class="space-y-4">
-      <!-- 控制參數列 -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <section id="view-entry" class="w-full space-y-2 sm:space-y-3">
+      <!-- 緊湊控制參數列（隨頁面捲動，不鎖死在螢幕上方） -->
+      <div class="bg-white sm:rounded-xl shadow-sm border-y sm:border border-slate-200 p-2 sm:p-3.5 w-full">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           <!-- 1. 紀錄日期 -->
           <div>
-            <label for="logDateInput" class="block text-xs font-extrabold text-slate-500 uppercase mb-1">1. 紀錄日期</label>
+            <label for="logDateInput" class="block text-[11px] font-extrabold text-slate-500 mb-0.5">1. 紀錄日期</label>
             <input type="date" id="logDateInput"
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+              class="w-full px-2 py-1.5 sm:py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none" />
           </div>
 
-          <!-- 2. 現場填報人員（首次自行新增，後續自動列入下拉名單） -->
+          <!-- 2. 現場填報人員（無預設，首次填報自行新增並記憶） -->
           <div>
-            <label for="reporterSelect" class="block text-xs font-extrabold text-slate-500 uppercase mb-1">2. 現場填報人員</label>
-            <div class="flex gap-1.5">
+            <label for="reporterSelect" class="block text-[11px] font-extrabold text-slate-500 mb-0.5">2. 填報人員</label>
+            <div class="flex gap-1">
               <select id="reporterSelect"
-                class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
-                <option value="">-- 請先新增填報人員 --</option>
-                <option value="__ADD_NEW__">➕ 新增填報人員...</option>
+                class="flex-1 min-w-0 px-2 py-1.5 sm:py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                <option value="">-- 請先新增 --</option>
+                <option value="__ADD_NEW__">➕ 新增人員...</option>
               </select>
               <button type="button" data-action="open-add-reporter"
-                class="px-3 py-2 rounded-xl border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-xs font-extrabold text-emerald-700 whitespace-nowrap cursor-pointer">
-                ➕ 新增
+                class="px-2 py-1.5 rounded-lg border border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-[11px] sm:text-xs font-extrabold text-emerald-700 whitespace-nowrap cursor-pointer">
+                ➕新增
               </button>
             </div>
-            <!-- 首次無名單或點擊新增時展開的輸入列 -->
-            <div id="newReporterBox" class="mt-2 flex gap-1.5">
-              <input type="text" id="newReporterInput" placeholder="輸入姓名（首次填寫請先新增）"
-                class="flex-1 px-3 py-2 rounded-xl border-2 border-emerald-500 bg-white text-sm font-bold text-slate-800 focus:outline-none" />
-              <button type="button" data-action="confirm-add-reporter"
-                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-xs font-extrabold whitespace-nowrap shadow-sm cursor-pointer">
-                確定新增
-              </button>
-            </div>
+          </div>
+
+          <!-- 首次或新增人員展開輸入列（手機端自動跨滿 2 欄好輸入） -->
+          <div id="newReporterBox" class="col-span-2 lg:col-span-4 flex gap-1.5 bg-emerald-50/80 p-1.5 rounded-lg border border-emerald-200">
+            <input type="text" id="newReporterInput" placeholder="請輸入您的姓名（首次填寫新增後即自動列入下拉名單）"
+              class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-emerald-500 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none" />
+            <button type="button" data-action="confirm-add-reporter"
+              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold whitespace-nowrap shadow-sm cursor-pointer">
+              確定新增
+            </button>
           </div>
 
           <!-- 3. 飼養階段切換 -->
-          <div>
-            <label class="block text-xs font-extrabold text-slate-500 uppercase mb-1">3. 選擇飼養階段</label>
-            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[11px] font-extrabold text-slate-500 mb-0.5">3. 選擇階段</label>
+            <div class="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
               <button type="button" data-action="set-stage" data-stage="保育段" id="btnStageNursery"
-                class="py-2 px-2 rounded-lg text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow-sm cursor-pointer">
+                class="py-1.5 px-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white shadow-sm cursor-pointer">
                 保育段 (5~15周)
               </button>
               <button type="button" data-action="set-stage" data-stage="肉豬段" id="btnStageFinisher"
-                class="py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
+                class="py-1.5 px-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer">
                 肉豬段 (13~35周)
               </button>
             </div>
           </div>
 
           <!-- 4. 閥值比對基準 -->
-          <div>
-            <label for="evalModeSelect" class="block text-xs font-extrabold text-slate-500 uppercase mb-1">4. 閥值比對基準</label>
+          <div class="col-span-2 sm:col-span-1">
+            <label for="evalModeSelect" class="block text-[11px] font-extrabold text-slate-500 mb-0.5">4. 閥值比對基準</label>
             <select id="evalModeSelect"
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-bold text-xs sm:text-sm text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
+              class="w-full px-2 py-1.5 sm:py-2 rounded-lg border border-slate-300 font-bold text-xs text-slate-800 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-emerald-500 outline-none">
               <option value="weekly">本週累計死亡率 % vs 該周閥值 %</option>
               <option value="daily">單日死亡頭數 vs 單日等效頭數 (÷7)</option>
             </select>
           </div>
         </div>
 
-        <!-- 燈號圖例與統計週提示 -->
-        <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-            <span class="font-extrabold text-slate-600">自動反色燈號：</span>
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">✅ 正常</span>
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-yellow-200 text-yellow-900 border border-yellow-400 font-extrabold">⚠️ 1.5σ 發病/黃燈區（整列反黃）</span>
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-200 text-red-900 border border-red-400 font-extrabold">🚨 3.0σ 嚴重/紅燈區（整列反紅）</span>
+        <!-- 精簡燈號圖例與快捷工具 -->
+        <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-1.5 py-0.5 rounded bg-yellow-200 text-yellow-900 border border-yellow-400 font-extrabold">⚠️ &gt;1.5σ 反黃</span>
+            <span class="px-1.5 py-0.5 rounded bg-red-200 text-red-900 border border-red-400 font-extrabold">🚨 &gt;3.0σ 反紅</span>
+            <span id="isoWeekBadge" class="text-slate-500 font-semibold hidden sm:inline">本週：--</span>
           </div>
-          <div id="isoWeekBadge" class="text-slate-600 font-bold bg-slate-100 px-2.5 py-1 rounded-lg">
-            本週統計區間：--
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-action="fill-zeros"
+              class="px-2.5 py-1 rounded-md bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold cursor-pointer">
+              空白欄補 0
+            </button>
+            <button type="button" data-action="clear-inputs"
+              class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 font-bold cursor-pointer">
+              清空
+            </button>
           </div>
         </div>
       </div>
 
-      <!-- 各棟舍死亡頭數輸入表 -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2">
-            <h2 id="entryTableTitle" class="font-extrabold text-slate-800 text-base">保育段在養棟舍（共 22 棟）</h2>
-            <span class="text-xs text-slate-500 hidden sm:inline">※ 週齡已依出生日自動推算，亦可手動調整</span>
-          </div>
-          <div class="flex items-center gap-2">
-            <button type="button" data-action="fill-zeros"
-              class="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-800 text-xs font-extrabold cursor-pointer">
-              空白欄一鍵補 0
-            </button>
-            <button type="button" data-action="clear-inputs"
-              class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 text-xs font-bold cursor-pointer">
-              清空輸入
-            </button>
-          </div>
+      <!-- 各棟舍死亡頭數輸入區：100% 滿版（手機端雙行卡片列免橫向捲動；電腦端完整表格） -->
+      <div class="bg-white sm:rounded-xl shadow-sm border-y sm:border border-slate-200 overflow-hidden w-full">
+        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h2 id="entryTableTitle" class="font-extrabold text-slate-800 text-xs sm:text-sm">保育段在養棟舍（共 22 棟）</h2>
+          <span class="text-[11px] text-slate-500">直接按 ＋ / − 或輸入頭數</span>
         </div>
 
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
+        <!-- 手機端滿版緊湊卡片清單（md 以下顯示，100% 寬度免左右捲動） -->
+        <div id="mobileEntryList" class="md:hidden divide-y divide-slate-200 w-full">
+          <!-- JavaScript 動態渲染 -->
+        </div>
+
+        <!-- 桌面端完整表格（md 以上顯示） -->
+        <div class="hidden md:block overflow-x-auto w-full">
+          <table id="entryTable" class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-slate-100 text-slate-600 text-xs font-extrabold uppercase border-b border-slate-200">
-                <th class="py-3 px-3 sm:px-4">棟舍 / 入豬日</th>
-                <th class="py-3 px-2 text-center">目前週齡</th>
-                <th class="py-3 px-2 text-right hidden md:table-cell">初始 / 在養</th>
-                <th class="py-3 px-3">該周閥值 (黃燈1.5σ / 紅燈3σ)</th>
-                <th class="py-3 px-3 text-center">今日死亡頭數</th>
-                <th class="py-3 px-3">累計死亡率 &amp; 預警燈號</th>
-                <th class="py-3 px-3 hidden lg:table-cell">備註 (選填)</th>
+                <th class="py-2.5 px-3">棟舍 / 入豬日</th>
+                <th class="py-2.5 px-2 text-center">目前週齡</th>
+                <th class="py-2.5 px-2 text-right">初始 / 在養</th>
+                <th class="py-2.5 px-3">該周閥值 (黃燈1.5σ / 紅燈3σ)</th>
+                <th class="py-2.5 px-3 text-center">今日死亡頭數</th>
+                <th class="py-2.5 px-3">本週死亡率 &amp; 預警燈號</th>
+                <th class="py-2.5 px-3">備註 (選填)</th>
               </tr>
             </thead>
-            <tbody id="entryTableBody" class="divide-y divide-slate-200 text-sm">
+            <tbody id="desktopEntryTableBody" class="divide-y divide-slate-200 text-sm">
               <!-- JavaScript 動態渲染 -->
             </tbody>
           </table>
@@ -242,28 +249,27 @@
       </div>
 
       <!-- 近期登錄歷史紀錄 -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="font-extrabold text-slate-800 text-sm sm:text-base">🕒 近期登錄歷史紀錄（自動計入本週死亡率與育成率）</h3>
-          <span id="historyCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">0 筆</span>
+      <div class="bg-white sm:rounded-xl shadow-sm border-y sm:border border-slate-200 p-2.5 sm:p-4 w-full">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-extrabold text-slate-800 text-xs sm:text-sm">🕒 近期登錄歷史紀錄（自動計入育成率）</h3>
+          <span id="historyCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0 筆</span>
         </div>
-        <div class="overflow-x-auto max-h-64">
-          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <div class="overflow-x-auto max-h-56 w-full">
+          <table class="w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200">
-                <th class="py-2 px-3">日期</th>
-                <th class="py-2 px-3">階段</th>
-                <th class="py-2 px-3">棟舍</th>
-                <th class="py-2 px-3">週齡</th>
-                <th class="py-2 px-3 text-right">死亡頭數</th>
-                <th class="py-2 px-3">當週死亡率</th>
-                <th class="py-2 px-3">燈號狀態</th>
-                <th class="py-2 px-3">填報人</th>
-                <th class="py-2 px-3">Google 同步</th>
-                <th class="py-2 px-3 text-right">操作</th>
+              <tr class="bg-slate-50 text-slate-500 border-b border-slate-200 whitespace-nowrap">
+                <th class="py-1.5 px-2">日期</th>
+                <th class="py-1.5 px-2">棟舍</th>
+                <th class="py-1.5 px-2">週齡</th>
+                <th class="py-1.5 px-2 text-right">死亡</th>
+                <th class="py-1.5 px-2">當週%</th>
+                <th class="py-1.5 px-2">狀態</th>
+                <th class="py-1.5 px-2">人員</th>
+                <th class="py-1.5 px-2">雲端</th>
+                <th class="py-1.5 px-2 text-right">操作</th>
               </tr>
             </thead>
-            <tbody id="historyTableBody" class="divide-y divide-slate-100">
+            <tbody id="historyTableBody" class="divide-y divide-slate-100 whitespace-nowrap">
               <!-- JavaScript 動態渲染 -->
             </tbody>
           </table>
@@ -272,104 +278,99 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- 分頁 2：各棟育成率儀表板                                             -->
+    <!-- 分頁 2：各棟育成率儀表板（100% 滿版自動適配螢幕寬度）                  -->
     <!-- =================================================================== -->
-    <section id="view-dashboard" class="hidden space-y-5">
-      <div class="hidden print-only mb-4 border-b-2 border-black pb-2">
-        <h1 class="text-xl font-bold">豬場各棟舍即時育成率與死汰預警日報表</h1>
-        <p id="printReportMeta" class="text-sm mt-1">列印日期：--</p>
+    <section id="view-dashboard" class="hidden w-full space-y-2.5 sm:space-y-4">
+      <div class="hidden print-only mb-3 border-b-2 border-black pb-2">
+        <h1 class="text-lg font-bold">豬場各棟舍即時育成率與死汰預警日報表</h1>
+        <p id="printReportMeta" class="text-xs mt-1">列印日期：--</p>
       </div>
 
-      <!-- 關鍵指標 KPI 卡片 -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-xs font-bold text-slate-500">全場目前在養總頭數</div>
-          <div id="kpiTotalAlive" class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">--</div>
-          <div id="kpiTotalInit" class="text-xs text-slate-500 mt-1">初始總頭數：-- 頭</div>
+      <!-- 關鍵指標 KPI 卡片：手機 2x2 滿版網格，桌機 4 欄滿版 -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 px-2 sm:px-0 w-full">
+        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
+          <div class="text-[11px] sm:text-xs font-bold text-slate-500">全場目前在養總頭數</div>
+          <div id="kpiTotalAlive" class="text-lg sm:text-2xl font-black text-slate-900 mt-0.5">--</div>
+          <div id="kpiTotalInit" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">初始：-- 頭</div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-xs font-bold text-emerald-700">保育段整體育成率</div>
-          <div id="kpiNurserySurvival" class="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">--%</div>
-          <div id="kpiNurseryDetail" class="text-xs text-slate-500 mt-1">在養 -- / 初始 -- 頭</div>
+        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
+          <div class="text-[11px] sm:text-xs font-bold text-emerald-700">保育段整體育成率</div>
+          <div id="kpiNurserySurvival" class="text-lg sm:text-2xl font-black text-emerald-600 mt-0.5">--%</div>
+          <div id="kpiNurseryDetail" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">在養 -- / 初始 --</div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-xs font-bold text-blue-700">肉豬段整體育成率</div>
-          <div id="kpiFinisherSurvival" class="text-2xl sm:text-3xl font-black text-blue-600 mt-1">--%</div>
-          <div id="kpiFinisherDetail" class="text-xs text-slate-500 mt-1">在養 -- / 初始 -- 頭</div>
+        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
+          <div class="text-[11px] sm:text-xs font-bold text-blue-700">肉豬段整體育成率</div>
+          <div id="kpiFinisherSurvival" class="text-lg sm:text-2xl font-black text-blue-600 mt-0.5">--%</div>
+          <div id="kpiFinisherDetail" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">在養 -- / 初始 --</div>
         </div>
 
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm print-card">
-          <div class="text-xs font-bold text-slate-500">本週異常預警棟數</div>
-          <div class="flex items-baseline gap-3 mt-1">
-            <span id="kpiYellowCount" class="text-2xl sm:text-3xl font-black text-amber-500">0 <span class="text-xs font-bold">黃燈</span></span>
-            <span id="kpiRedCount" class="text-2xl sm:text-3xl font-black text-rose-600">0 <span class="text-xs font-bold">紅燈</span></span>
+        <div class="bg-white rounded-xl p-2.5 sm:p-4 border border-slate-200 shadow-sm print-card">
+          <div class="text-[11px] sm:text-xs font-bold text-slate-500">本週異常預警棟數</div>
+          <div class="flex items-baseline gap-2 mt-0.5">
+            <span id="kpiYellowCount" class="text-lg sm:text-2xl font-black text-amber-500">0 <span class="text-[10px] font-bold">黃燈</span></span>
+            <span id="kpiRedCount" class="text-lg sm:text-2xl font-black text-rose-600">0 <span class="text-[10px] font-bold">紅燈</span></span>
           </div>
-          <div id="kpiTodayDeaths" class="text-xs text-slate-500 mt-1">選定日期總死亡：0 頭</div>
+          <div id="kpiTodayDeaths" class="text-[10px] sm:text-xs text-slate-500 mt-0.5 truncate">選定日死亡：0 頭</div>
         </div>
       </div>
 
-      <!-- 儀表板工具列 -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3 no-print">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-extrabold text-slate-500">篩選階段：</span>
-          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+      <!-- 儀表板工具列：100% 滿版 -->
+      <div class="bg-white sm:rounded-xl p-2.5 sm:p-3.5 border-y sm:border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-2 no-print w-full">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200">
             <button type="button" data-action="dash-filter" data-filter="ALL" id="dashFilterALL"
-              class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-white cursor-pointer">
-              全部 (38棟)
+              class="px-2.5 py-1 rounded-md text-xs font-extrabold bg-slate-800 text-white cursor-pointer">
+              全部 (38)
             </button>
             <button type="button" data-action="dash-filter" data-filter="保育段" id="dashFilterNursery"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 cursor-pointer">
-              保育段 (22棟)
+              class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer">
+              保育 (22)
             </button>
             <button type="button" data-action="dash-filter" data-filter="肉豬段" id="dashFilterFinisher"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 cursor-pointer">
-              肉豬段 (16棟)
+              class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer">
+              肉豬 (16)
             </button>
           </div>
 
-          <span class="text-xs font-extrabold text-slate-500 ml-1">排序：</span>
-          <select id="dashSortBy" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-bold bg-slate-50">
-            <option value="barn">依棟舍順序排列</option>
-            <option value="survivalAsc">低育成率優先（由低到高）</option>
-            <option value="survivalDesc">高育成率優先（由高到低）</option>
-            <option value="alertDesc">異常燈號優先（紅燈 → 黃燈）</option>
+          <select id="dashSortBy" class="px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50">
+            <option value="barn">依棟舍順序</option>
+            <option value="survivalAsc">低育成率優先</option>
+            <option value="survivalDesc">高育成率優先</option>
+            <option value="alertDesc">異常燈號優先</option>
           </select>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <button type="button" data-action="export-csv"
-            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
-            📥 匯出 CSV 報表
+            class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+            📥 匯出CSV
           </button>
           <button type="button" data-action="print-report"
-            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
-            🖨️ 列印 A4 日報表
+            class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+            🖨️ 列印日報
           </button>
         </div>
       </div>
 
-      <!-- 各棟育成率總表 -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
-        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h2 class="font-extrabold text-slate-800 text-base">各棟舍目前育成率與本週死汰預警總覽</h2>
-          <span class="text-xs text-slate-500 no-print">育成率 = (初始頭數 - 累計總死亡) ÷ 初始頭數</span>
+      <!-- 各棟育成率總表：100% 滿版自動貼合螢幕寬度（無水平溢出） -->
+      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm overflow-hidden print-card w-full">
+        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <h2 class="font-extrabold text-slate-800 text-xs sm:text-sm">各棟舍即時育成率與預警總覽</h2>
+          <span class="text-[11px] text-slate-500">育成率 = (初始−累計死) ÷ 初始</span>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <div class="w-full overflow-x-auto">
+          <table id="dashTable" class="w-full table-auto text-left border-collapse text-[11px] sm:text-sm">
             <thead>
               <tr class="bg-slate-100 text-slate-600 font-extrabold border-b border-slate-200">
-                <th class="py-3 px-3">階段</th>
-                <th class="py-3 px-3">棟舍</th>
-                <th class="py-3 px-2 text-center">目前週齡</th>
-                <th class="py-3 px-3 text-right">初始頭數</th>
-                <th class="py-3 px-3 text-right">累計死亡</th>
-                <th class="py-3 px-3 text-right">目前在養</th>
-                <th class="py-3 px-3 w-48">目前育成率 (%)</th>
-                <th class="py-3 px-3 text-right">本週死亡率</th>
-                <th class="py-3 px-3 text-center">該周閥值 (黃/紅)</th>
-                <th class="py-3 px-3 text-center">預警燈號</th>
+                <th class="py-2 px-1.5 sm:px-3">棟舍 / 週齡</th>
+                <th class="py-2 px-1 sm:px-3 text-right">初始</th>
+                <th class="py-2 px-1 sm:px-3 text-right">累計死</th>
+                <th class="py-2 px-1 sm:px-3 text-right">在養</th>
+                <th class="py-2 px-1.5 sm:px-3">目前育成率</th>
+                <th class="py-2 px-1 sm:px-3 text-right hidden sm:table-cell">本週死%</th>
+                <th class="py-2 px-1.5 sm:px-3 text-center">燈號</th>
               </tr>
             </thead>
             <tbody id="dashboardTableBody" class="divide-y divide-slate-200">
@@ -381,31 +382,30 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- 分頁 3：週齡閥值總表 & 批次資料調整                                  -->
+    <!-- 分頁 3：週齡閥值總表 & 批次資料調整（100% 滿版）                      -->
     <!-- =================================================================== -->
-    <section id="view-matrix" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+    <section id="view-matrix" class="hidden w-full space-y-3">
+      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-2.5 sm:p-4 w-full">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div>
-            <h2 class="font-extrabold text-slate-800 text-base">🐷 在養批次基本資料設定（調整出生日期即自動重算週齡）</h2>
-            <p class="text-xs text-slate-500">已預載 Excel 中的 22 棟保育舍與 16 棟肉豬舍在養批次，可隨時微調。</p>
+            <h2 class="font-extrabold text-slate-800 text-xs sm:text-base">🐷 在養批次基本資料設定（調整出生日即自動重算週齡）</h2>
           </div>
           <button type="button" data-action="reset-batches"
-            class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer">
-            還原 Excel 預設批次
+            class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold cursor-pointer">
+            還原預設批次
           </button>
         </div>
-        <div class="overflow-x-auto max-h-80 border border-slate-200 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
+        <div class="overflow-x-auto max-h-72 border border-slate-200 rounded-lg w-full">
+          <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
             <thead class="bg-slate-100 sticky top-0 text-slate-600 font-extrabold border-b border-slate-200">
               <tr>
-                <th class="py-2.5 px-3">階段</th>
-                <th class="py-2.5 px-3">棟舍</th>
-                <th class="py-2.5 px-3">入豬日期</th>
-                <th class="py-2.5 px-3">出生日期 (推算週齡)</th>
-                <th class="py-2.5 px-3 text-right">初始頭數</th>
-                <th class="py-2.5 px-3 text-right">歷史累計死亡</th>
-                <th class="py-2.5 px-3 text-center">操作</th>
+                <th class="py-2 px-2">階段</th>
+                <th class="py-2 px-2">棟舍</th>
+                <th class="py-2 px-2">入豬日期</th>
+                <th class="py-2 px-2">出生日期</th>
+                <th class="py-2 px-2 text-right">初始頭數</th>
+                <th class="py-2 px-2 text-right">歷史死亡</th>
+                <th class="py-2 px-2 text-center">儲存</th>
               </tr>
             </thead>
             <tbody id="batchEditTableBody" class="divide-y divide-slate-100">
@@ -415,116 +415,113 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-2.5 sm:p-4 w-full">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h2 class="font-extrabold text-slate-800 text-base">📋 各棟舍 × 各週齡死亡率閥值基準表（完整內建數據）</h2>
-            <p class="text-xs text-slate-500">保育舍為 5～15 周（發病 1.5倍 / 嚴重 3倍）；肉豬舍為 第13～35周（黃燈區 / 紅燈區）。</p>
+            <h2 class="font-extrabold text-slate-800 text-xs sm:text-base">📋 各棟舍 × 各週齡死亡率閥值總表</h2>
+            <p class="text-[11px] text-slate-500">保育舍為 5～15 周（1.5σ / 3σ）；肉豬舍為 第13～35周（黃燈 / 紅燈）。</p>
           </div>
-          <div class="flex gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <div class="flex gap-1 bg-slate-100 p-0.5 rounded-lg">
             <button type="button" data-action="matrix-stage" data-stage="保育段" id="btnMatrixNursery"
-              class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white cursor-pointer">
-              保育舍閥值表 (5~15周)
+              class="px-2.5 py-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white cursor-pointer">
+              保育舍 (5~15周)
             </button>
             <button type="button" data-action="matrix-stage" data-stage="肉豬段" id="btnMatrixFinisher"
-              class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 cursor-pointer">
-              肉豬舍閥值表 (13~35周)
+              class="px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer">
+              肉豬舍 (13~35周)
             </button>
           </div>
         </div>
-        <div id="matrixTableContainer" class="overflow-x-auto border border-slate-200 rounded-xl">
+        <div id="matrixTableContainer" class="overflow-x-auto border border-slate-200 rounded-lg w-full">
           <!-- JavaScript 動態渲染 -->
         </div>
       </div>
     </section>
 
     <!-- =================================================================== -->
-    <!-- 分頁 4：Google 串接設定 & 填報人員管理                               -->
+    <!-- 分頁 4：Google 串接設定 & 填報人員管理（100% 滿版）                   -->
     <!-- =================================================================== -->
-    <section id="view-settings" class="hidden space-y-5">
+    <section id="view-settings" class="hidden w-full space-y-3">
       <!-- 現場填報人員名單管理 -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-4">
-        <div class="border-b border-slate-200 pb-3">
-          <h2 class="text-lg font-extrabold text-slate-800">👷 現場填報人員名單管理</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            系統無預設人員。第一位員工填寫時自行新增姓名後，即永久記憶於本裝置的下拉名單中，也可在此管理。
+      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-3 sm:p-5 space-y-3 w-full">
+        <div class="border-b border-slate-200 pb-2">
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-800">👷 現場填報人員名單管理</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            無預設名單。第一位填報人員自行新增後即記憶於下拉選單中，也可在此新增或移除。
           </p>
         </div>
 
-        <div class="flex flex-col sm:flex-row gap-2 max-w-md">
+        <div class="flex gap-2 max-w-md">
           <input type="text" id="settingsNewReporterInput" placeholder="輸入員工姓名..."
-            class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none" />
+            class="flex-1 px-3 py-2 rounded-lg border border-slate-300 text-xs sm:text-sm font-bold focus:ring-2 focus:ring-emerald-500 outline-none" />
           <button type="button" data-action="settings-add-reporter"
-            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
-            ➕ 新增至下拉名單
+            class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+            ➕ 新增
           </button>
         </div>
 
-        <div id="reporterListContainer" class="flex flex-wrap gap-2 pt-1">
+        <div id="reporterListContainer" class="flex flex-wrap gap-1.5 pt-1">
           <!-- JavaScript 動態渲染 -->
         </div>
       </div>
 
       <!-- Google 試算表 / Google 表單串接設定 -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5">
-        <div class="border-b border-slate-200 pb-4">
-          <h2 class="text-lg font-extrabold text-slate-800">⚙️ Google 試算表 / Google 表單自動串接設定</h2>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            推薦使用 <strong>方式一（Google Apps Script 網頁應用程式）</strong>，只需 1 分鐘貼上下方現成程式碼並部署，即可一次將所有棟舍死汰與育成率整批自動寫入 Google 試算表。
+      <div class="bg-white sm:rounded-xl border-y sm:border border-slate-200 shadow-sm p-3 sm:p-5 space-y-4 w-full">
+        <div class="border-b border-slate-200 pb-2.5">
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-800">⚙️ Google 試算表 / Google 表單自動串接設定</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            推薦使用 <strong>方式一（Google Apps Script）</strong>，貼上下方程式碼並部署為網頁應用程式，即可自動寫入 Google 試算表並標記黃/紅燈底色。
           </p>
         </div>
 
-        <!-- 選擇同步方式 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <label class="flex items-start gap-3 p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer" id="cardModeGas">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer" id="cardModeGas">
             <input type="radio" name="syncMethod" value="apps_script" checked class="mt-1" />
             <div>
-              <div class="font-extrabold text-slate-800 text-sm">方式一：Google Apps Script 自動寫入試算表（最推薦）</div>
-              <p class="text-xs text-slate-600 mt-1">複製下方程式碼貼入 Google 試算表的「Apps Script」並部署為網頁應用程式，貼上 <code class="bg-slate-200 px-1 rounded">/exec</code> 網址即完成。</p>
+              <div class="font-extrabold text-slate-800 text-xs sm:text-sm">方式一：Google Apps Script 自動寫入試算表（推薦）</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">貼上程式碼部署為網頁應用程式，填入 <code class="bg-slate-200 px-1 rounded">/exec</code> 網址即可。</p>
             </div>
           </label>
 
-          <label class="flex items-start gap-3 p-4 rounded-2xl border-2 border-slate-200 cursor-pointer" id="cardModeForm">
+          <label class="flex items-start gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer" id="cardModeForm">
             <input type="radio" name="syncMethod" value="google_form" class="mt-1" />
             <div>
-              <div class="font-extrabold text-slate-800 text-sm">方式二：直接串接 Google 表單 (Google Form)</div>
-              <p class="text-xs text-slate-600 mt-1">填入 Google 表單的 <code class="bg-slate-200 px-1 rounded">formResponse</code> 提交網址與各欄位 <code class="bg-slate-200 px-1 rounded">entry.編號</code>。</p>
+              <div class="font-extrabold text-slate-800 text-xs sm:text-sm">方式二：直接串接 Google 表單 (Google Form)</div>
+              <p class="text-[11px] text-slate-600 mt-0.5">填入 Google 表單的 <code class="bg-slate-200 px-1 rounded">formResponse</code> 網址與各欄位 <code class="bg-slate-200 px-1 rounded">entry.編號</code>。</p>
             </div>
           </label>
         </div>
 
         <!-- 方式一：Google Apps Script 區塊 -->
-        <div id="panelAppsScript" class="space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div id="panelAppsScript" class="space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div>
             <label for="gasUrlInput" class="block text-xs font-extrabold text-slate-700 mb-1">Google Apps Script 部署網址（須以 /exec 結尾）</label>
             <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxx/exec"
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono" />
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
           </div>
 
-          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-1">
-            <div class="font-extrabold">📌 1 分鐘設定步驟（Google 試算表後台）：</div>
+          <div class="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-900 space-y-1">
+            <div class="font-extrabold">📌 1 分鐘設定步驟：</div>
             <ol class="list-decimal list-inside space-y-0.5">
-              <li>開啟您的 Google 試算表 → 點選上方選單 <strong>「擴充功能」 &gt; 「Apps Script」</strong>。</li>
-              <li>清空編輯器內原有文字，點擊下方 <strong>「📋 複製 Google Apps Script 程式碼」</strong> 並貼上。</li>
-              <li>點選右上角藍色 <strong>「部署」 &gt; 「新增部署作業」</strong> → 類型選 <strong>「網頁應用程式」</strong>。</li>
-              <li>「執行身分」選 <strong>我</strong>、「誰可以存取」選 <strong>「所有人」</strong> → 按「部署」並複製產生的網址貼入上方欄位。</li>
+              <li>開啟 Google 試算表 → <strong>「擴充功能」 &gt; 「Apps Script」</strong>，清空編輯器並貼上下方程式碼。</li>
+              <li>點右上角 <strong>「部署」 &gt; 「新增部署作業」</strong> → 類型選 <strong>「網頁應用程式」</strong>。</li>
+              <li>「執行身分」選 <strong>我</strong>、「誰可以存取」選 <strong>「所有人」</strong> → 部署後複製網址貼入上方欄位。</li>
             </ol>
           </div>
 
           <div>
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-xs font-extrabold text-slate-700">Google Apps Script 完整後台接收程式碼：</span>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-xs font-extrabold text-slate-700">Google Apps Script 接收程式碼：</span>
               <button type="button" data-action="copy-gas-code"
-                class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-700 text-white text-xs font-extrabold shadow-sm cursor-pointer">
-                📋 複製 Google Apps Script 程式碼
+                class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 text-white text-xs font-extrabold shadow-sm cursor-pointer">
+                📋 複製程式碼
               </button>
             </div>
-            <pre id="gasCodeBlock" class="bg-slate-900 text-emerald-300 p-3.5 rounded-xl text-xs overflow-x-auto leading-relaxed select-all">function doPost(e) {
+            <pre id="gasCodeBlock" class="bg-slate-900 text-emerald-300 p-3 rounded-lg text-[11px] overflow-x-auto leading-relaxed select-all">function doPost(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName("每日死汰紀錄") || ss.insertSheet("每日死汰紀錄");
     
-    // 若為空白工作表，自動建立標題列
     if (sheet.getLastRow() === 0) {
       sheet.appendRow([
         "系統寫入時間", "紀錄日期", "填報人員", "飼養階段",
@@ -554,7 +551,6 @@
         r.note || ""
       ]);
 
-      // 若超過 1.5σ 黃燈或 3.0σ 紅燈，自動在試算表該列標註底色
       if (r.alertStatus && r.alertStatus.indexOf("紅燈") !== -1) {
         sheet.getRange(rowIndex, 1, 1, 11).setBackground("#fecaca");
       } else if (r.alertStatus && r.alertStatus.indexOf("黃燈") !== -1) {
@@ -575,59 +571,56 @@
         </div>
 
         <!-- 方式二：Google 表單 formResponse 區塊 -->
-        <div id="panelGoogleForm" class="hidden space-y-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+        <div id="panelGoogleForm" class="hidden space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
           <div>
-            <label for="gfUrlInput" class="block text-xs font-extrabold text-slate-700 mb-1">Google 表單提交網址（須將結尾 /viewform 改為 /formResponse）</label>
+            <label for="gfUrlInput" class="block text-xs font-extrabold text-slate-700 mb-1">Google 表單提交網址（結尾 /viewform 改為 /formResponse）</label>
             <input type="url" id="gfUrlInput" placeholder="https://docs.google.com/forms/d/e/1FAIpQLScxxxxxxxxxxxxxxxxx/formResponse"
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono" />
+              class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs sm:text-sm font-mono" />
           </div>
-          <p class="text-xs text-slate-600">
-            提示：開啟 Google 表單預覽頁 → 按右鍵「檢查」或「取得預先填入的連結」，即可查到每個題目對應的 <code class="bg-slate-200 px-1 rounded">entry.數字編號</code>：
-          </p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">紀錄日期 entry ID</label>
-              <input type="text" id="gfEntryDate" placeholder="entry.1000001" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">紀錄日期 entry ID</label>
+              <input type="text" id="gfEntryDate" placeholder="entry.1000001" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">填報人 entry ID</label>
-              <input type="text" id="gfEntryOperator" placeholder="entry.1000002" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">填報人 entry ID</label>
+              <input type="text" id="gfEntryOperator" placeholder="entry.1000002" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">飼養階段 entry ID</label>
-              <input type="text" id="gfEntryStage" placeholder="entry.1000003" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">飼養階段 entry ID</label>
+              <input type="text" id="gfEntryStage" placeholder="entry.1000003" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">棟舍編號 entry ID</label>
-              <input type="text" id="gfEntryBarn" placeholder="entry.1000004" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">棟舍編號 entry ID</label>
+              <input type="text" id="gfEntryBarn" placeholder="entry.1000004" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">當前週齡 entry ID</label>
-              <input type="text" id="gfEntryWeek" placeholder="entry.1000005" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">當前週齡 entry ID</label>
+              <input type="text" id="gfEntryWeek" placeholder="entry.1000005" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">今日死亡頭數 entry ID</label>
-              <input type="text" id="gfEntryDeaths" placeholder="entry.1000006" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">死亡頭數 entry ID</label>
+              <input type="text" id="gfEntryDeaths" placeholder="entry.1000006" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">當週死亡率% entry ID</label>
-              <input type="text" id="gfEntryRate" placeholder="entry.1000007" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">當週死亡率% entry ID</label>
+              <input type="text" id="gfEntryRate" placeholder="entry.1000007" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">預警燈號狀態 entry ID</label>
-              <input type="text" id="gfEntryStatus" placeholder="entry.1000008" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-0.5">預警燈號 entry ID</label>
+              <input type="text" id="gfEntryStatus" placeholder="entry.1000008" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono" />
             </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 pt-2">
+        <div class="flex flex-wrap items-center gap-2 pt-1">
           <button type="button" data-action="save-settings"
-            class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-sm cursor-pointer">
-            💾 儲存雲端串接設定
+            class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
+            💾 儲存雲端設定
           </button>
           <button type="button" data-action="test-sync"
-            class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold shadow-sm cursor-pointer">
-            🚀 測試傳送一筆資料
+            class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer">
+            🚀 測試傳送一筆
           </button>
         </div>
       </div>
@@ -635,25 +628,24 @@
 
   </main>
 
-  <!-- 底部固定操作列（僅在每日登錄頁顯示） -->
-  <footer id="stickySubmitBar" class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg z-20 no-print">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2.5">
-      <div class="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm">
-        <div>
-          <span class="text-slate-500 font-semibold">本次填報合計：</span>
-          <strong id="footerTotalDeaths" class="text-base sm:text-xl font-black text-slate-900">0</strong>
+  <!-- 瘦身版底部操作列（省空間 + 支援手機底部安全區） -->
+  <footer id="stickySubmitBar" class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg z-20 no-print safe-bottom-bar">
+    <div class="w-full px-2.5 sm:px-4 pt-2 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 text-xs sm:text-sm min-w-0">
+        <div class="whitespace-nowrap">
+          <span class="text-slate-500 font-semibold">合計：</span>
+          <strong id="footerTotalDeaths" class="text-base sm:text-lg font-black text-slate-900">0</strong>
           <span class="text-slate-500 font-semibold">頭</span>
         </div>
-        <div class="h-4 w-px bg-slate-300"></div>
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <span id="footerYellowBadge" class="px-2 py-0.5 rounded-md bg-yellow-100 text-yellow-900 border border-yellow-300 font-extrabold">黃燈 0 棟</span>
-          <span id="footerRedBadge" class="px-2 py-0.5 rounded-md bg-red-100 text-red-900 border border-red-300 font-extrabold">紅燈 0 棟</span>
+        <div class="flex items-center gap-1">
+          <span id="footerYellowBadge" class="px-1.5 py-0.5 rounded bg-yellow-100 text-yellow-900 border border-yellow-300 text-[11px] font-extrabold whitespace-nowrap">黃 0</span>
+          <span id="footerRedBadge" class="px-1.5 py-0.5 rounded bg-red-100 text-red-900 border border-red-300 text-[11px] font-extrabold whitespace-nowrap">紅 0</span>
         </div>
       </div>
 
       <button type="button" data-action="submit-daily" id="btnSubmitDaily"
-        class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-extrabold text-sm sm:text-base shadow-md cursor-pointer flex items-center justify-center gap-2">
-        <span>💾 儲存今日死汰並同步至 Google</span>
+        class="px-4 sm:px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm shadow-md cursor-pointer whitespace-nowrap">
+        💾 儲存並同步 Google
       </button>
     </div>
   </footer>
@@ -743,7 +735,7 @@
         { id: "N-7-11A", stage: "保育段", barn: "7-11A", inDate: "2026-11-20", birthDate: "2026-10-10", initHead: 1040, histDead: 8 },
         { id: "N-7-1A",  stage: "保育段", barn: "7-1A",  inDate: "2026-11-20", birthDate: "2026-10-15", initHead: 1340, histDead: 8 },
         { id: "N-7-1B",  stage: "保育段", barn: "7-1B",  inDate: "2026-11-27", birthDate: "2026-10-20", initHead: 1010, histDead: 1 },
-        { id: "N-7-2A",  stage: "保育段", barn: "7-2A",  inDate: "2026-11-27", birthDate: "2026-10-22", initHead: 210,  histDead: 2 },
+        { id: "N-7-2A",  stage: "保育段", barn: "7-2A",  inDate: "2026-11-27", birthDate: "2026-10-20", initHead: 210,  histDead: 2 },
 
         { id: "F-25", stage: "肉豬段", barn: "25棟", inDate: "2026-11-23", birthDate: "2026-05-26", initHead: 1600, histDead: 11 },
         { id: "F-24", stage: "肉豬段", barn: "24棟", inDate: "2026-11-14", birthDate: "2026-08-01", initHead: 2200, histDead: 265 },
@@ -764,7 +756,7 @@
       ];
 
       // =========================================================================
-      // 3. 應用程式狀態與 LocalStorage 儲存鍵名
+      // 3. 應用程式狀態與 LocalStorage
       // =========================================================================
       const STORAGE_KEYS = {
         BATCHES: "pig_farm_batches_v1",
@@ -784,8 +776,8 @@
         activeStage: "保育段",
         dashFilter: "ALL",
         matrixStage: "保育段",
-        draftInputs: {}, // 暫存畫面上尚未按儲存的死亡頭數 { [batchId]: number }
-        draftNotes: {},  // 暫存備註 { [batchId]: string }
+        draftInputs: {},
+        draftNotes: {},
         googleSettings: {
           method: "apps_script",
           gasUrl: "",
@@ -801,9 +793,6 @@
         }
       };
 
-      // =========================================================================
-      // 4. 儲存與讀取狀態
-      // =========================================================================
       function loadState() {
         try {
           const savedBatches = localStorage.getItem(STORAGE_KEYS.BATCHES);
@@ -845,7 +834,7 @@
       }
 
       // =========================================================================
-      // 5. 日期、週齡與各棟各週齡閥值查詢
+      // 4. 日期、週齡與各棟各週齡閥值查詢
       // =========================================================================
       function getTodayISO() {
         const now = new Date();
@@ -863,7 +852,7 @@
 
       function getWeekRange(isoDateStr) {
         const dt = parseISODate(isoDateStr);
-        const day = dt.getDay(); // 0=週日
+        const day = dt.getDay();
         const diffToMon = (day === 0 ? -6 : 1 - day);
         const mon = new Date(dt);
         mon.setDate(dt.getDate() + diffToMon);
@@ -908,16 +897,13 @@
         const thresh = getThresholdForBatch(batch, weekAge);
         const weekRange = getWeekRange(targetDateISO);
 
-        // 該批次歷史所有已存檔紀錄死亡數
         const allSavedLogs = state.logs.filter(l => l.batchId === batch.id);
         const savedTotalDeaths = allSavedLogs.reduce((acc, l) => acc + Number(l.deaths || 0), 0);
 
-        // 本週（週一～週日）已存檔的其他日死亡數（排除同一天重複覆寫）
         const priorWeekSavedDeaths = allSavedLogs
           .filter(l => l.date >= weekRange.start && l.date <= weekRange.end && l.date !== targetDateISO)
           .reduce((acc, l) => acc + Number(l.deaths || 0), 0);
 
-        // 選定日期若已有存檔且畫面上尚未輸入，帶出該日已存檔頭數
         const existingSameDayLog = allSavedLogs.find(l => l.date === targetDateISO);
         const effectiveTodayDeaths = pendingTodayDeaths !== undefined
           ? Number(pendingTodayDeaths || 0)
@@ -927,9 +913,9 @@
         const weekMortalityPct = batch.initHead > 0 ? (weekTotalDeaths / batch.initHead) * 100 : 0;
         const dailyMortalityPct = batch.initHead > 0 ? (effectiveTodayDeaths / batch.initHead) * 100 : 0;
 
-        // 判定燈號
-        let alertLevel = "normal"; // normal | yellow | red
+        let alertLevel = "normal";
         let alertLabel = "✅ 正常";
+        let shortBadge = "✅ 正常";
 
         if (evalMode === "daily") {
           const dailyYellow = thresh.yellow / 7;
@@ -937,21 +923,24 @@
           if (effectiveTodayDeaths > 0 && dailyMortalityPct > dailyRed) {
             alertLevel = "red";
             alertLabel = "🚨 3σ 紅燈異常";
+            shortBadge = "🚨 異常";
           } else if (effectiveTodayDeaths > 0 && dailyMortalityPct > dailyYellow) {
             alertLevel = "yellow";
             alertLabel = "⚠️ 1.5σ 黃燈警戒";
+            shortBadge = "⚠️ 警戒";
           }
         } else {
           if (weekTotalDeaths > 0 && weekMortalityPct > thresh.red) {
             alertLevel = "red";
             alertLabel = "🚨 3σ 紅燈異常";
+            shortBadge = "🚨 異常";
           } else if (weekTotalDeaths > 0 && weekMortalityPct > thresh.yellow) {
             alertLevel = "yellow";
             alertLabel = "⚠️ 1.5σ 黃燈警戒";
+            shortBadge = "⚠️ 警戒";
           }
         }
 
-        // 育成率計算：扣除原有該日舊紀錄後加上今日最新輸入
         const adjustedSavedDeaths = savedTotalDeaths - (existingSameDayLog ? Number(existingSameDayLog.deaths || 0) : 0);
         const totalCumDeaths = Number(batch.histDead || 0) + adjustedSavedDeaths + effectiveTodayDeaths;
         const currentAlive = Math.max(0, Number(batch.initHead) - totalCumDeaths);
@@ -967,6 +956,7 @@
           weekMortalityPct,
           alertLevel,
           alertLabel,
+          shortBadge,
           totalCumDeaths,
           currentAlive,
           survivalRate
@@ -974,7 +964,7 @@
       }
 
       // =========================================================================
-      // 6. 填報人員名單管理（首次自行新增，後續自動列入下拉名單）
+      // 5. 填報人員名單管理
       // =========================================================================
       function renderReporterUI() {
         const select = document.getElementById("reporterSelect");
@@ -983,14 +973,14 @@
 
         if (state.reporters.length === 0) {
           select.innerHTML = `
-            <option value="">-- 請先新增填報人員 --</option>
-            <option value="__ADD_NEW__">➕ 新增填報人員...</option>
+            <option value="">-- 請先新增 --</option>
+            <option value="__ADD_NEW__">➕ 新增人員...</option>
           `;
           select.value = "";
           if (box) box.classList.remove("hidden");
         } else {
           const opts = state.reporters.map(name => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
-          select.innerHTML = `${opts}<option value="__ADD_NEW__">➕ 新增填報人員...</option>`;
+          select.innerHTML = `${opts}<option value="__ADD_NEW__">➕ 新增人員...</option>`;
           if (state.lastReporter && state.reporters.includes(state.lastReporter)) {
             select.value = state.lastReporter;
           } else {
@@ -1025,21 +1015,21 @@
         }
         saveState();
         renderReporterUI();
-        showToast(`已移除填報人員「${name}」`, "info");
+        showToast(`已移除「${name}」`, "info");
       }
 
       function renderSettingsReporterList() {
         const container = document.getElementById("reporterListContainer");
         if (!container) return;
         if (state.reporters.length === 0) {
-          container.innerHTML = `<span class="text-xs text-slate-400 py-1">目前名單為空，請於上方輸入框新增人員姓名。</span>`;
+          container.innerHTML = `<span class="text-xs text-slate-400">目前名單為空，請於上方輸入新增人員。</span>`;
           return;
         }
         container.innerHTML = state.reporters.map(name => `
-          <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 border border-slate-300 text-xs sm:text-sm font-bold text-slate-800">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 border border-slate-300 text-xs font-bold text-slate-800">
             <span>👤 ${escapeHtml(name)}</span>
             <button type="button" data-action="remove-reporter" data-name="${escapeHtml(name)}"
-              class="text-rose-600 hover:text-rose-800 font-black px-1 cursor-pointer" title="移除人員">✕</button>
+              class="text-rose-600 hover:text-rose-800 font-black px-1 cursor-pointer">✕</button>
           </span>
         `).join("");
       }
@@ -1060,7 +1050,7 @@
       }
 
       // =========================================================================
-      // 7. 分頁切換與 UI 渲染
+      // 6. 分頁切換與每日登錄雙端渲染（手機滿版卡片 + 桌面完整表格）
       // =========================================================================
       function switchTab(tabName) {
         const tabs = ["entry", "dashboard", "matrix", "settings"];
@@ -1070,9 +1060,9 @@
           if (view) view.classList.toggle("hidden", t !== tabName);
           if (btn) {
             if (t === tabName) {
-              btn.className = "tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow cursor-pointer";
+              btn.className = "tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-extrabold bg-emerald-600 text-white shadow text-center truncate cursor-pointer";
             } else {
-              btn.className = "tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer";
+              btn.className = "tab-btn py-1.5 px-1 sm:px-3 rounded-lg text-[11px] sm:text-sm font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 text-center truncate cursor-pointer";
             }
           }
         });
@@ -1099,39 +1089,42 @@
         const btnFinisher = document.getElementById("btnStageFinisher");
         if (btnNursery && btnFinisher) {
           if (stage === "保育段") {
-            btnNursery.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow-sm cursor-pointer";
-            btnFinisher.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+            btnNursery.className = "py-1.5 px-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white shadow-sm cursor-pointer";
+            btnFinisher.className = "py-1.5 px-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
           } else {
-            btnFinisher.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-extrabold bg-blue-600 text-white shadow-sm cursor-pointer";
-            btnNursery.className = "py-2 px-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+            btnFinisher.className = "py-1.5 px-1 rounded-md text-xs font-extrabold bg-blue-600 text-white shadow-sm cursor-pointer";
+            btnNursery.className = "py-1.5 px-1 rounded-md text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
           }
         }
-        renderEntryTable();
+        renderEntryViews();
       }
 
-      function renderEntryTable() {
-        const tbody = document.getElementById("entryTableBody");
+      function renderEntryViews() {
+        const mobileContainer = document.getElementById("mobileEntryList");
+        const desktopTbody = document.getElementById("desktopEntryTableBody");
         const titleEl = document.getElementById("entryTableTitle");
         const weekBadge = document.getElementById("isoWeekBadge");
-        if (!tbody) return;
 
         const targetDate = document.getElementById("logDateInput").value || getTodayISO();
         const evalMode = document.getElementById("evalModeSelect").value;
         const weekRange = getWeekRange(targetDate);
 
         if (weekBadge) {
-          weekBadge.textContent = `本週統計區間：${weekRange.start} ～ ${weekRange.end}`;
+          weekBadge.textContent = `本週：${weekRange.start}～${weekRange.end}`;
         }
 
         const filteredBatches = state.batches.filter(b => b.stage === state.activeStage);
         if (titleEl) {
-          titleEl.textContent = `${state.activeStage}在養棟舍（共 ${filteredBatches.length} 棟）`;
+          titleEl.textContent = `${state.activeStage}（${filteredBatches.length} 棟）`;
         }
 
         const minWeek = state.activeStage === "保育段" ? 5 : 13;
         const maxWeek = state.activeStage === "保育段" ? 15 : 35;
 
-        tbody.innerHTML = filteredBatches.map(batch => {
+        let mobileHtml = "";
+        let desktopHtml = "";
+
+        filteredBatches.forEach(batch => {
           const draftVal = state.draftInputs[batch.id];
           const stats = getBatchStats(batch, targetDate, draftVal, evalMode);
           const inputVal = draftVal !== undefined ? draftVal : (stats.effectiveTodayDeaths > 0 ? stats.effectiveTodayDeaths : "");
@@ -1149,96 +1142,162 @@
 
           let weekOptions = "";
           for (let w = minWeek; w <= maxWeek; w++) {
-            weekOptions += `<option value="${w}" ${w === stats.weekAge ? "selected" : ""}>第 ${w} 周</option>`;
+            weekOptions += `<option value="${w}" ${w === stats.weekAge ? "selected" : ""}>${w}周</option>`;
           }
 
-          return `
-            <tr id="row-${batch.id}" class="${rowClass} transition-colors">
-              <td class="py-3 px-3 sm:px-4">
-                <div class="font-black text-slate-900 text-sm sm:text-base">${escapeHtml(batch.barn)}</div>
+          // 1) 手機端滿版緊湊卡片列（無任何水平捲動，單手拇指快速點按）
+          mobileHtml += `
+            <div id="m-row-${batch.id}" class="${rowClass} px-2.5 py-2 transition-colors w-full">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-black text-slate-900 text-base">${escapeHtml(batch.barn)}</span>
+                  <select data-action="change-week" data-batch-id="${batch.id}"
+                    class="px-1.5 py-0.5 rounded border border-slate-300 bg-white/90 text-xs font-extrabold text-slate-800">
+                    ${weekOptions}
+                  </select>
+                  <span class="text-[11px] text-slate-600 truncate">
+                    黃<b class="text-amber-800">${stats.thresh.yellow}%</b> / 紅<b class="text-rose-800">${stats.thresh.red}%</b>
+                  </span>
+                </div>
+                <span id="m-badge-${batch.id}" class="px-2 py-0.5 rounded text-[11px] font-extrabold whitespace-nowrap ${badgeClass}">
+                  ${stats.shortBadge}
+                </span>
+              </div>
+
+              <div class="mt-1.5 flex items-center justify-between gap-2">
+                <div id="m-rate-${batch.id}" class="text-[11px] font-bold text-slate-700 leading-tight">
+                  本週 <b>${stats.weekTotalDeaths}</b>頭 (${stats.weekMortalityPct.toFixed(2)}%)<br/>
+                  <span class="text-[10px] text-slate-500 font-normal">在養 ${stats.currentAlive} / 初始 ${batch.initHead}</span>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="-1"
+                    class="w-10 h-9 rounded-lg bg-slate-200 active:bg-slate-400 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer select-none">
+                    −
+                  </button>
+                  <input type="number" min="0" inputmode="numeric" placeholder="0"
+                    data-batch-id="${batch.id}" value="${inputVal}"
+                    class="daily-death-input w-14 h-9 text-center rounded-lg border-2 border-slate-300 focus:border-emerald-600 bg-white font-black text-base text-slate-900 outline-none" />
+                  <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="1"
+                    class="w-10 h-9 rounded-lg bg-emerald-100 active:bg-emerald-300 text-emerald-900 font-black text-xl flex items-center justify-center cursor-pointer select-none">
+                    ＋
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+
+          // 2) 桌面端完整表格列
+          desktopHtml += `
+            <tr id="d-row-${batch.id}" class="${rowClass} transition-colors">
+              <td class="py-2.5 px-3">
+                <div class="font-black text-slate-900 text-base">${escapeHtml(batch.barn)}</div>
                 <div class="text-[11px] text-slate-500">入豬：${batch.inDate}</div>
               </td>
-              <td class="py-3 px-2 text-center">
+              <td class="py-2.5 px-2 text-center">
                 <select data-action="change-week" data-batch-id="${batch.id}"
-                  class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white/90 text-xs font-extrabold text-slate-800">
+                  class="px-2 py-1 rounded-lg border border-slate-300 bg-white/90 text-xs font-extrabold text-slate-800">
                   ${weekOptions}
                 </select>
               </td>
-              <td class="py-3 px-2 text-right hidden md:table-cell text-xs">
+              <td class="py-2.5 px-2 text-right text-xs">
                 <div class="font-bold text-slate-700">初始 ${batch.initHead.toLocaleString()}</div>
                 <div class="text-slate-500">在養 ${stats.currentAlive.toLocaleString()}</div>
               </td>
-              <td class="py-3 px-3 text-xs">
+              <td class="py-2.5 px-3 text-xs">
                 <div class="flex flex-col gap-0.5">
                   <span class="font-bold text-amber-800">黃燈 1.5σ：${stats.thresh.yellow.toFixed(2)}%</span>
                   <span class="font-bold text-rose-800">紅燈 3.0σ：${stats.thresh.red.toFixed(2)}%</span>
                 </div>
               </td>
-              <td class="py-3 px-3">
+              <td class="py-2.5 px-3">
                 <div class="flex items-center justify-center gap-1.5">
                   <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="-1"
-                    class="w-9 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 active:bg-slate-400 text-slate-900 font-black text-lg flex items-center justify-center cursor-pointer select-none">
+                    class="w-9 h-9 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-900 font-black text-lg flex items-center justify-center cursor-pointer select-none">
                     −
                   </button>
                   <input type="number" min="0" inputmode="numeric" placeholder="0"
                     data-batch-id="${batch.id}" value="${inputVal}"
-                    class="daily-death-input w-16 sm:w-20 h-9 text-center rounded-xl border-2 border-slate-300 focus:border-emerald-600 bg-white font-black text-base text-slate-900 outline-none" />
+                    class="daily-death-input w-20 h-9 text-center rounded-lg border-2 border-slate-300 focus:border-emerald-600 bg-white font-black text-base text-slate-900 outline-none" />
                   <button type="button" data-action="step-death" data-batch-id="${batch.id}" data-delta="1"
-                    class="w-9 h-9 rounded-xl bg-emerald-100 hover:bg-emerald-200 active:bg-emerald-300 text-emerald-900 font-black text-lg flex items-center justify-center cursor-pointer select-none">
+                    class="w-9 h-9 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-black text-lg flex items-center justify-center cursor-pointer select-none">
                     ＋
                   </button>
                 </div>
               </td>
-              <td class="py-3 px-3">
-                <div class="flex flex-col sm:flex-row sm:items-center gap-1.5">
-                  <span id="badge-${batch.id}" class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap ${badgeClass}">
+              <td class="py-2.5 px-3">
+                <div class="flex items-center gap-2">
+                  <span id="d-badge-${batch.id}" class="inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap ${badgeClass}">
                     ${stats.alertLabel}
                   </span>
-                  <span id="rate-${batch.id}" class="text-xs font-bold text-slate-700">
+                  <span id="d-rate-${batch.id}" class="text-xs font-bold text-slate-700">
                     本週 ${stats.weekTotalDeaths}頭 (${stats.weekMortalityPct.toFixed(2)}%)
                   </span>
                 </div>
               </td>
-              <td class="py-3 px-3 hidden lg:table-cell">
+              <td class="py-2.5 px-3">
                 <input type="text" data-batch-id="${batch.id}" value="${escapeHtml(noteVal)}" placeholder="異常原因備註..."
                   class="daily-note-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white/90 text-xs" />
               </td>
             </tr>
           `;
-        }).join("");
+        });
 
+        if (mobileContainer) mobileContainer.innerHTML = mobileHtml;
+        if (desktopTbody) desktopTbody.innerHTML = desktopHtml;
         updateFooterSummary();
       }
 
-      function updateSingleRowVisual(batchId) {
+      function syncBatchInputsAndVisuals(batchId, newValue) {
+        // 同步手機與桌面兩個輸入框的數值
+        document.querySelectorAll(`.daily-death-input[data-batch-id="${batchId}"]`).forEach(inp => {
+          if (document.activeElement !== inp) {
+            inp.value = newValue === undefined ? "" : newValue;
+          }
+        });
+
         const batch = state.batches.find(b => b.id === batchId);
         if (!batch) return;
         const targetDate = document.getElementById("logDateInput").value || getTodayISO();
         const evalMode = document.getElementById("evalModeSelect").value;
         const stats = getBatchStats(batch, targetDate, state.draftInputs[batchId], evalMode);
 
-        const row = document.getElementById(`row-${batchId}`);
-        const badge = document.getElementById(`badge-${batchId}`);
-        const rate = document.getElementById(`rate-${batchId}`);
+        // 更新手機卡片列樣式
+        const mRow = document.getElementById(`m-row-${batchId}`);
+        const mBadge = document.getElementById(`m-badge-${batchId}`);
+        const mRate = document.getElementById(`m-rate-${batchId}`);
+        if (mRow) {
+          mRow.classList.remove("row-normal", "row-yellow", "row-red");
+          mRow.classList.add(stats.alertLevel === "red" ? "row-red" : stats.alertLevel === "yellow" ? "row-yellow" : "row-normal");
+        }
+        if (mBadge) {
+          mBadge.className = "px-2 py-0.5 rounded text-[11px] font-extrabold whitespace-nowrap " +
+            (stats.alertLevel === "red" ? "bg-rose-600 text-white shadow-sm animate-pulse" :
+             stats.alertLevel === "yellow" ? "bg-amber-500 text-white shadow-sm" : "bg-slate-100 text-slate-700");
+          mBadge.textContent = stats.shortBadge;
+        }
+        if (mRate) {
+          mRate.innerHTML = `本週 <b>${stats.weekTotalDeaths}</b>頭 (${stats.weekMortalityPct.toFixed(2)}%)<br/><span class="text-[10px] text-slate-500 font-normal">在養 ${stats.currentAlive} / 初始 ${batch.initHead}</span>`;
+        }
 
-        if (row) {
-          row.classList.remove("row-normal", "row-yellow", "row-red");
-          if (stats.alertLevel === "yellow") row.classList.add("row-yellow");
-          else if (stats.alertLevel === "red") row.classList.add("row-red");
-          else row.classList.add("row-normal");
+        // 更新桌面表格列樣式
+        const dRow = document.getElementById(`d-row-${batchId}`);
+        const dBadge = document.getElementById(`d-badge-${batchId}`);
+        const dRate = document.getElementById(`d-rate-${batchId}`);
+        if (dRow) {
+          dRow.classList.remove("row-normal", "row-yellow", "row-red");
+          dRow.classList.add(stats.alertLevel === "red" ? "row-red" : stats.alertLevel === "yellow" ? "row-yellow" : "row-normal");
         }
-        if (badge) {
-          badge.className = "inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap " +
-            (stats.alertLevel === "red"
-              ? "bg-rose-600 text-white shadow-sm animate-pulse"
-              : stats.alertLevel === "yellow"
-                ? "bg-amber-500 text-white shadow-sm"
-                : "bg-slate-100 text-slate-700");
-          badge.textContent = stats.alertLabel;
+        if (dBadge) {
+          dBadge.className = "inline-block px-2.5 py-1 rounded-lg text-xs font-extrabold whitespace-nowrap " +
+            (stats.alertLevel === "red" ? "bg-rose-600 text-white shadow-sm animate-pulse" :
+             stats.alertLevel === "yellow" ? "bg-amber-500 text-white shadow-sm" : "bg-slate-100 text-slate-700");
+          dBadge.textContent = stats.alertLabel;
         }
-        if (rate) {
-          rate.textContent = `本週 ${stats.weekTotalDeaths}頭 (${stats.weekMortalityPct.toFixed(2)}%)`;
+        if (dRate) {
+          dRate.textContent = `本週 ${stats.weekTotalDeaths}頭 (${stats.weekMortalityPct.toFixed(2)}%)`;
         }
+
         updateFooterSummary();
       }
 
@@ -1262,8 +1321,8 @@
         const yEl = document.getElementById("footerYellowBadge");
         const rEl = document.getElementById("footerRedBadge");
         if (totalEl) totalEl.textContent = totalInputDeaths;
-        if (yEl) yEl.textContent = `黃燈 ${yellowCount} 棟`;
-        if (rEl) rEl.textContent = `紅燈 ${redCount} 棟`;
+        if (yEl) yEl.textContent = `黃 ${yellowCount}`;
+        if (rEl) rEl.textContent = `紅 ${redCount}`;
       }
 
       function renderHistoryTable() {
@@ -1275,7 +1334,7 @@
         if (countBadge) countBadge.textContent = `${sorted.length} 筆`;
 
         if (sorted.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">尚無歷史登錄紀錄，填寫上方死亡頭數並點擊底部「儲存今日死汰」即可建立紀錄。</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="9" class="py-4 text-center text-slate-400">尚無歷史紀錄，輸入上方死亡頭數並按底部「儲存並同步 Google」即可建立。</td></tr>`;
           return;
         }
 
@@ -1290,19 +1349,18 @@
 
           return `
             <tr class="hover:bg-slate-50">
-              <td class="py-2 px-3 font-semibold">${escapeHtml(log.date)}</td>
-              <td class="py-2 px-3">${escapeHtml(log.stage)}</td>
-              <td class="py-2 px-3 font-black text-slate-900">${escapeHtml(log.barn)}</td>
-              <td class="py-2 px-3">第 ${log.weekAge} 周</td>
-              <td class="py-2 px-3 text-right font-extrabold">${log.deaths} 頭</td>
-              <td class="py-2 px-3">${Number(log.weekMortalityPct).toFixed(2)}%</td>
-              <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-md text-xs ${pillClass}">${escapeHtml(log.alertStatus)}</span></td>
-              <td class="py-2 px-3 font-semibold">${escapeHtml(log.operator)}</td>
-              <td class="py-2 px-3 text-xs">${log.synced ? "✅ 已同步" : "⏳ 僅本地"}</td>
-              <td class="py-2 px-3 text-right">
+              <td class="py-1.5 px-2 font-semibold">${escapeHtml(log.date.slice(5))}</td>
+              <td class="py-1.5 px-2 font-black text-slate-900">${escapeHtml(log.barn)}</td>
+              <td class="py-1.5 px-2">${log.weekAge}周</td>
+              <td class="py-1.5 px-2 text-right font-extrabold">${log.deaths}</td>
+              <td class="py-1.5 px-2">${Number(log.weekMortalityPct).toFixed(2)}%</td>
+              <td class="py-1.5 px-2"><span class="px-1.5 py-0.5 rounded text-[11px] ${pillClass}">${isRed ? "🚨紅燈" : isYellow ? "⚠️黃燈" : "✅正常"}</span></td>
+              <td class="py-1.5 px-2">${escapeHtml(log.operator)}</td>
+              <td class="py-1.5 px-2">${log.synced ? "✅" : "⏳"}</td>
+              <td class="py-1.5 px-2 text-right">
                 <button type="button" data-action="delete-log" data-log-id="${escapeHtml(log.id)}"
-                  class="text-rose-600 hover:text-rose-800 text-xs font-bold px-2 py-1 rounded hover:bg-rose-50 cursor-pointer">
-                  刪除
+                  class="text-rose-600 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50 cursor-pointer">
+                  刪
                 </button>
               </td>
             </tr>
@@ -1311,21 +1369,20 @@
       }
 
       // =========================================================================
-      // 8. 育成率儀表板渲染、CSV 匯出與列印
+      // 7. 育成率儀表板渲染（100% 滿版自動貼合螢幕寬度）
       // =========================================================================
       function renderDashboard() {
         const targetDate = document.getElementById("logDateInput").value || getTodayISO();
         const evalMode = document.getElementById("evalModeSelect").value;
         const sortBy = document.getElementById("dashSortBy")?.value || "barn";
 
-        // 更新篩選按鈕樣式
         ["ALL", "保育段", "肉豬段"].forEach(f => {
           const btnId = f === "ALL" ? "dashFilterALL" : f === "保育段" ? "dashFilterNursery" : "dashFilterFinisher";
           const btn = document.getElementById(btnId);
           if (btn) {
             btn.className = state.dashFilter === f
-              ? "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-slate-800 text-white cursor-pointer"
-              : "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer";
+              ? "px-2.5 py-1 rounded-md text-xs font-extrabold bg-slate-800 text-white cursor-pointer"
+              : "px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer";
           }
         });
 
@@ -1354,19 +1411,19 @@
         });
 
         document.getElementById("kpiTotalAlive").textContent = `${totalAlive.toLocaleString()} 頭`;
-        document.getElementById("kpiTotalInit").textContent = `初始總頭數：${totalInit.toLocaleString()} 頭（整體育成率 ${totalInit ? ((totalAlive / totalInit) * 100).toFixed(1) : 0}%）`;
+        document.getElementById("kpiTotalInit").textContent = `初始 ${totalInit.toLocaleString()}（全場 ${totalInit ? ((totalAlive / totalInit) * 100).toFixed(1) : 0}%）`;
 
         const nurPct = nurInit ? (nurAlive / nurInit) * 100 : 0;
         document.getElementById("kpiNurserySurvival").textContent = `${nurPct.toFixed(1)}%`;
-        document.getElementById("kpiNurseryDetail").textContent = `在養 ${nurAlive.toLocaleString()} / 初始 ${nurInit.toLocaleString()} 頭`;
+        document.getElementById("kpiNurseryDetail").textContent = `在養 ${nurAlive.toLocaleString()} / ${nurInit.toLocaleString()}`;
 
         const finPct = finInit ? (finAlive / finInit) * 100 : 0;
         document.getElementById("kpiFinisherSurvival").textContent = `${finPct.toFixed(1)}%`;
-        document.getElementById("kpiFinisherDetail").textContent = `在養 ${finAlive.toLocaleString()} / 初始 ${finInit.toLocaleString()} 頭`;
+        document.getElementById("kpiFinisherDetail").textContent = `在養 ${finAlive.toLocaleString()} / ${finInit.toLocaleString()}`;
 
-        document.getElementById("kpiYellowCount").innerHTML = `${yellowCount} <span class="text-xs font-bold">黃燈</span>`;
-        document.getElementById("kpiRedCount").innerHTML = `${redCount} <span class="text-xs font-bold">紅燈</span>`;
-        document.getElementById("kpiTodayDeaths").textContent = `${targetDate} 總死亡：${todayDeathsSum} 頭`;
+        document.getElementById("kpiYellowCount").innerHTML = `${yellowCount} <span class="text-[10px] font-bold">黃燈</span>`;
+        document.getElementById("kpiRedCount").innerHTML = `${redCount} <span class="text-[10px] font-bold">紅燈</span>`;
+        document.getElementById("kpiTodayDeaths").textContent = `${targetDate.slice(5)} 死亡：${todayDeathsSum} 頭`;
 
         let list = enriched.filter(item => state.dashFilter === "ALL" || item.batch.stage === state.dashFilter);
         if (sortBy === "survivalAsc") {
@@ -1394,31 +1451,38 @@
               ? "bg-amber-500"
               : "bg-rose-600";
 
+          const stageTag = batch.stage === "保育段"
+            ? `<span class="text-[10px] px-1 rounded bg-emerald-100 text-emerald-800 font-bold">保</span>`
+            : `<span class="text-[10px] px-1 rounded bg-blue-100 text-blue-800 font-bold">肉</span>`;
+
           const badgeHtml = stats.alertLevel === "red"
-            ? `<span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-xs font-extrabold">🚨 紅燈異常</span>`
+            ? `<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] sm:text-xs font-extrabold whitespace-nowrap">🚨紅燈</span>`
             : stats.alertLevel === "yellow"
-              ? `<span class="px-2 py-0.5 rounded-md bg-amber-500 text-white text-xs font-extrabold">⚠️ 黃燈警戒</span>`
-              : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-bold">✅ 正常</span>`;
+              ? `<span class="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] sm:text-xs font-extrabold whitespace-nowrap">⚠️黃燈</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] sm:text-xs font-bold whitespace-nowrap">正常</span>`;
 
           return `
             <tr class="${rowBg}">
-              <td class="py-2.5 px-3 font-semibold text-slate-600">${escapeHtml(batch.stage)}</td>
-              <td class="py-2.5 px-3 font-black text-slate-900">${escapeHtml(batch.barn)}</td>
-              <td class="py-2.5 px-2 text-center font-bold">第 ${stats.weekAge} 周</td>
-              <td class="py-2.5 px-3 text-right">${batch.initHead.toLocaleString()}</td>
-              <td class="py-2.5 px-3 text-right font-semibold text-rose-700">${stats.totalCumDeaths.toLocaleString()}</td>
-              <td class="py-2.5 px-3 text-right font-extrabold text-slate-900">${stats.currentAlive.toLocaleString()}</td>
-              <td class="py-2.5 px-3">
-                <div class="flex items-center gap-2">
-                  <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden">
+              <td class="py-2 px-1.5 sm:px-3 whitespace-nowrap">
+                <div class="flex items-center gap-1">
+                  ${stageTag}
+                  <span class="font-black text-slate-900 text-xs sm:text-sm">${escapeHtml(batch.barn)}</span>
+                </div>
+                <div class="text-[10px] text-slate-500">第${stats.weekAge}周</div>
+              </td>
+              <td class="py-2 px-1 sm:px-3 text-right whitespace-nowrap text-slate-600">${batch.initHead.toLocaleString()}</td>
+              <td class="py-2 px-1 sm:px-3 text-right whitespace-nowrap font-semibold text-rose-700">${stats.totalCumDeaths.toLocaleString()}</td>
+              <td class="py-2 px-1 sm:px-3 text-right whitespace-nowrap font-extrabold text-slate-900">${stats.currentAlive.toLocaleString()}</td>
+              <td class="py-2 px-1.5 sm:px-3">
+                <div class="flex items-center gap-1.5">
+                  <div class="flex-1 min-w-[36px] h-2 bg-slate-200 rounded-full overflow-hidden">
                     <div class="h-full ${barColor}" style="width: ${Math.min(100, Math.max(0, stats.survivalRate)).toFixed(1)}%"></div>
                   </div>
-                  <span class="font-black text-xs w-12 text-right">${stats.survivalRate.toFixed(1)}%</span>
+                  <span class="font-black text-[11px] sm:text-xs whitespace-nowrap">${stats.survivalRate.toFixed(1)}%</span>
                 </div>
               </td>
-              <td class="py-2.5 px-3 text-right font-bold">${stats.weekMortalityPct.toFixed(2)}%</td>
-              <td class="py-2.5 px-3 text-center text-xs text-slate-600">${stats.thresh.yellow.toFixed(2)}% / ${stats.thresh.red.toFixed(2)}%</td>
-              <td class="py-2.5 px-3 text-center">${badgeHtml}</td>
+              <td class="py-2 px-1 sm:px-3 text-right font-bold hidden sm:table-cell whitespace-nowrap">${stats.weekMortalityPct.toFixed(2)}%</td>
+              <td class="py-2 px-1.5 sm:px-3 text-center">${badgeHtml}</td>
             </tr>
           `;
         }).join("");
@@ -1454,35 +1518,35 @@
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast("已匯出 CSV 報表檔案！", "success");
+        showToast("已匯出 CSV 報表！", "success");
       }
 
       function printDashboardReport() {
         const meta = document.getElementById("printReportMeta");
         if (meta) {
-          meta.textContent = `列印時間：${new Date().toLocaleString("zh-TW")} ｜ 統計基準日：${document.getElementById("logDateInput").value || getTodayISO()}`;
+          meta.textContent = `列印時間：${new Date().toLocaleString("zh-TW")} ｜ 基準日：${document.getElementById("logDateInput").value || getTodayISO()}`;
         }
         window.print();
       }
 
       // =========================================================================
-      // 9. 批次參數與週齡閥值總表渲染
+      // 8. 批次參數與週齡閥值總表渲染
       // =========================================================================
       function renderBatchEditTable() {
         const tbody = document.getElementById("batchEditTableBody");
         if (!tbody) return;
         tbody.innerHTML = state.batches.map((b, idx) => `
           <tr>
-            <td class="py-2 px-3 font-bold">${escapeHtml(b.stage)}</td>
-            <td class="py-2 px-3 font-black text-slate-900">${escapeHtml(b.barn)}</td>
-            <td class="py-2 px-3"><input type="date" id="edit-in-${idx}" value="${b.inDate}" class="border border-slate-300 rounded px-2 py-1 text-xs" /></td>
-            <td class="py-2 px-3"><input type="date" id="edit-birth-${idx}" value="${b.birthDate}" class="border border-slate-300 rounded px-2 py-1 text-xs" /></td>
-            <td class="py-2 px-3 text-right"><input type="number" id="edit-init-${idx}" value="${b.initHead}" class="w-20 text-right border border-slate-300 rounded px-2 py-1 text-xs font-bold" /></td>
-            <td class="py-2 px-3 text-right"><input type="number" id="edit-dead-${idx}" value="${b.histDead}" class="w-20 text-right border border-slate-300 rounded px-2 py-1 text-xs font-bold" /></td>
-            <td class="py-2 px-3 text-center">
+            <td class="py-1.5 px-2 font-bold">${escapeHtml(b.stage)}</td>
+            <td class="py-1.5 px-2 font-black text-slate-900">${escapeHtml(b.barn)}</td>
+            <td class="py-1.5 px-2"><input type="date" id="edit-in-${idx}" value="${b.inDate}" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs" /></td>
+            <td class="py-1.5 px-2"><input type="date" id="edit-birth-${idx}" value="${b.birthDate}" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs" /></td>
+            <td class="py-1.5 px-2 text-right"><input type="number" id="edit-init-${idx}" value="${b.initHead}" class="w-16 text-right border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold" /></td>
+            <td class="py-1.5 px-2 text-right"><input type="number" id="edit-dead-${idx}" value="${b.histDead}" class="w-16 text-right border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold" /></td>
+            <td class="py-1.5 px-2 text-center">
               <button type="button" data-action="save-batch-row" data-index="${idx}"
-                class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
-                儲存
+                class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                存
               </button>
             </td>
           </tr>
@@ -1496,11 +1560,11 @@
         const btnF = document.getElementById("btnMatrixFinisher");
         if (btnN && btnF) {
           btnN.className = stage === "保育段"
-            ? "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 text-white cursor-pointer"
-            : "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 cursor-pointer";
+            ? "px-2.5 py-1 rounded-md text-xs font-extrabold bg-emerald-600 text-white cursor-pointer"
+            : "px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer";
           btnF.className = stage === "肉豬段"
-            ? "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-blue-600 text-white cursor-pointer"
-            : "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 cursor-pointer";
+            ? "px-2.5 py-1 rounded-md text-xs font-extrabold bg-blue-600 text-white cursor-pointer"
+            : "px-2.5 py-1 rounded-md text-xs font-bold text-slate-600 cursor-pointer";
         }
         if (!container) return;
 
@@ -1510,17 +1574,17 @@
         for (let w = (isNursery ? 5 : 13); w <= (isNursery ? 15 : 35); w++) weeks.push(w);
 
         let html = `<table class="w-full text-center border-collapse text-[11px] whitespace-nowrap"><thead><tr class="bg-slate-800 text-white">
-          <th class="py-2 px-3 sticky left-0 bg-slate-800 z-10 text-left">棟舍</th>`;
+          <th class="py-1.5 px-2 sticky left-0 bg-slate-800 z-10 text-left">棟舍</th>`;
         weeks.forEach(w => {
-          html += `<th class="py-2 px-2 border-l border-slate-700">第${w}周<br><span class="text-amber-300">黃</span> / <span class="text-rose-300">紅</span></th>`;
+          html += `<th class="py-1.5 px-2 border-l border-slate-700">第${w}周<br><span class="text-amber-300">黃</span> / <span class="text-rose-300">紅</span></th>`;
         });
         html += `</tr></thead><tbody class="divide-y divide-slate-200">`;
 
         Object.keys(source).forEach(barn => {
-          html += `<tr class="hover:bg-slate-50"><td class="py-2 px-3 font-black text-slate-900 sticky left-0 bg-white border-r border-slate-200 text-left">${escapeHtml(barn)}</td>`;
+          html += `<tr class="hover:bg-slate-50"><td class="py-1.5 px-2 font-black text-slate-900 sticky left-0 bg-white border-r border-slate-200 text-left">${escapeHtml(barn)}</td>`;
           weeks.forEach(w => {
             const pair = source[barn][w] || [0, 0];
-            html += `<td class="py-2 px-2 border-l border-slate-100">
+            html += `<td class="py-1.5 px-2 border-l border-slate-100">
               <span class="text-amber-700 font-bold">${pair[0].toFixed(2)}%</span> / <span class="text-rose-700 font-bold">${pair[1].toFixed(2)}%</span>
             </td>`;
           });
@@ -1531,7 +1595,7 @@
       }
 
       // =========================================================================
-      // 10. Google 試算表 / 表單串接與儲存提交
+      // 9. Google 試算表 / 表單串接與儲存提交
       // =========================================================================
       function populateSettingsUI() {
         const s = state.googleSettings;
@@ -1562,29 +1626,25 @@
         if (selected === "apps_script") {
           panelGas.classList.remove("hidden");
           panelForm.classList.add("hidden");
-          cardGas.className = "flex items-start gap-3 p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer";
-          cardForm.className = "flex items-start gap-3 p-4 rounded-2xl border-2 border-slate-200 cursor-pointer";
+          cardGas.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer";
+          cardForm.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer";
         } else {
           panelForm.classList.remove("hidden");
           panelGas.classList.add("hidden");
-          cardForm.className = "flex items-start gap-3 p-4 rounded-2xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer";
-          cardGas.className = "flex items-start gap-3 p-4 rounded-2xl border-2 border-slate-200 cursor-pointer";
+          cardForm.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-emerald-500 bg-emerald-50/40 cursor-pointer";
+          cardGas.className = "flex items-start gap-2.5 p-3 rounded-xl border-2 border-slate-200 cursor-pointer";
         }
       }
 
       function updateSyncBadges() {
         const s = state.googleSettings;
         const isConfigured = (s.method === "apps_script" && s.gasUrl) || (s.method === "google_form" && s.gfUrl);
-        const desk = document.getElementById("syncBadgeDesktop");
-        const mob = document.getElementById("syncBadgeMobile");
-        if (desk) {
-          desk.textContent = isConfigured ? "🟢 已連結 Google 雲端" : "⚪ 尚未設定 Google 雲端網址";
-          desk.className = isConfigured
-            ? "hidden md:flex items-center text-xs px-3 py-1.5 rounded-full bg-emerald-900/70 text-emerald-300 border border-emerald-600 ml-1 font-bold"
-            : "hidden md:flex items-center text-xs px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 ml-1 font-semibold";
-        }
-        if (mob) {
-          mob.textContent = isConfigured ? "🟢 已連 Google" : "⚪ 本地儲存";
+        const badge = document.getElementById("syncBadge");
+        if (badge) {
+          badge.textContent = isConfigured ? "🟢 已連 Google" : "⚪ 本地儲存";
+          badge.className = isConfigured
+            ? "text-[11px] px-2 py-0.5 rounded-full bg-emerald-900/80 text-emerald-300 border border-emerald-600 font-bold whitespace-nowrap"
+            : "text-[11px] px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 font-bold whitespace-nowrap";
         }
       }
 
@@ -1650,7 +1710,7 @@
           const inp = document.getElementById("newReporterInput");
           if (box) box.classList.remove("hidden");
           if (inp) inp.focus();
-          showToast("請先輸入並新增「現場填報人員」姓名！", "warn");
+          showToast("請先輸入並新增「填報人員」姓名！", "warn");
           return;
         }
 
@@ -1662,7 +1722,6 @@
         stageBatches.forEach(batch => {
           const draft = state.draftInputs[batch.id];
           const existing = state.logs.find(l => l.batchId === batch.id && l.date === logDate);
-          // 僅處理畫面上有輸入值（包含 0）或原本有紀錄被修改的棟舍
           if (draft !== undefined || existing) {
             const deaths = draft !== undefined ? Number(draft || 0) : Number(existing.deaths || 0);
             const stats = getBatchStats(batch, logDate, deaths, evalMode);
@@ -1687,7 +1746,7 @@
         });
 
         if (recordsToSave.length === 0) {
-          showToast("請至少為一棟豬舍輸入今日死亡頭數（無死亡可按「空白欄一鍵補 0」）！", "warn");
+          showToast("請至少輸入一棟死亡頭數（無死亡可按「空白欄補 0」）！", "warn");
           return;
         }
 
@@ -1705,19 +1764,18 @@
           else state.logs.push(rec);
         });
 
-        // 清除本階段草稿暫存並存檔
         stageBatches.forEach(b => {
           delete state.draftInputs[b.id];
           delete state.draftNotes[b.id];
         });
         saveState();
-        renderEntryTable();
+        renderEntryViews();
         renderHistoryTable();
 
         if (syncedOk) {
-          showToast(`✅ 已儲存 ${recordsToSave.length} 棟紀錄並同步傳送至 Google！`, "success");
+          showToast(`✅ 已儲存 ${recordsToSave.length} 棟紀錄並同步至 Google！`, "success");
         } else {
-          showToast(`💾 已在本機儲存 ${recordsToSave.length} 棟紀錄（尚未設定 Google 網址，資料已安全保留於本機）`, "info");
+          showToast(`💾 已在本機儲存 ${recordsToSave.length} 棟紀錄（尚未設定 Google 網址）`, "info");
         }
       }
 
@@ -1742,33 +1800,32 @@
         }];
         try {
           await sendRecordsToGoogle(testPayload);
-          showToast("🚀 測試資料已成功送出！請至您的 Google 試算表查看是否新增一列資料。", "success");
+          showToast("🚀 測試資料已送出！請至 Google 試算表確認。", "success");
         } catch (err) {
-          showToast("傳送失敗，請檢查網址是否正確且權限設為「所有人」。", "error");
+          showToast("傳送失敗，請確認網址與權限設定。", "error");
         }
       }
 
       function copyGasCode() {
         const codeEl = document.getElementById("gasCodeBlock");
         if (!codeEl) return;
-        const text = codeEl.textContent;
         const textarea = document.createElement("textarea");
-        textarea.value = text;
+        textarea.value = codeEl.textContent;
         textarea.style.position = "fixed";
         textarea.style.opacity = "0";
         document.body.appendChild(textarea);
         textarea.select();
         try {
           document.execCommand("copy");
-          showToast("📋 已複製 Google Apps Script 程式碼！請貼至試算表 Apps Script 編輯器。", "success");
+          showToast("📋 已複製 Google Apps Script 程式碼！", "success");
         } catch (err) {
-          showToast("複製失敗，請手動選取程式碼複製。", "warn");
+          showToast("複製失敗，請手動選取程式碼。", "warn");
         }
         document.body.removeChild(textarea);
       }
 
       // =========================================================================
-      // 11. 統一全域事件委派監聽器（確保所有按鈕點擊 100% 靈敏反應）
+      // 10. 全域事件委派監聽器
       // =========================================================================
       document.addEventListener("click", function (e) {
         const actionBtn = e.target.closest("[data-action]");
@@ -1789,25 +1846,26 @@
           const inp = document.getElementById("newReporterInput");
           if (inp && addNewReporter(inp.value)) {
             inp.value = "";
-            showToast(`已新增並選取填報人員「${state.lastReporter}」`, "success");
+            showToast(`已新增並選取「${state.lastReporter}」`, "success");
           }
         } else if (action === "settings-add-reporter") {
           const inp = document.getElementById("settingsNewReporterInput");
           if (inp && addNewReporter(inp.value)) {
             inp.value = "";
-            showToast(`已將「${state.lastReporter}」加入下拉名單`, "success");
+            showToast(`已將「${state.lastReporter}」加入名單`, "success");
           }
         } else if (action === "remove-reporter") {
           removeReporter(actionBtn.getAttribute("data-name"));
         } else if (action === "step-death") {
           const batchId = actionBtn.getAttribute("data-batch-id");
           const delta = Number(actionBtn.getAttribute("data-delta") || 0);
-          const inputEl = document.querySelector(`.daily-death-input[data-batch-id="${batchId}"]`);
-          const curVal = inputEl && inputEl.value !== "" ? Number(inputEl.value) : 0;
+          const anyInput = document.querySelector(`.daily-death-input[data-batch-id="${batchId}"]`);
+          const curVal = state.draftInputs[batchId] !== undefined
+            ? Number(state.draftInputs[batchId])
+            : (anyInput && anyInput.value !== "" ? Number(anyInput.value) : 0);
           const nextVal = Math.max(0, curVal + delta);
           state.draftInputs[batchId] = nextVal;
-          if (inputEl) inputEl.value = nextVal;
-          updateSingleRowVisual(batchId);
+          syncBatchInputsAndVisuals(batchId, nextVal);
         } else if (action === "fill-zeros") {
           const filtered = state.batches.filter(b => b.stage === state.activeStage);
           filtered.forEach(b => {
@@ -1815,25 +1873,25 @@
               state.draftInputs[b.id] = 0;
             }
           });
-          renderEntryTable();
-          showToast("已將本頁未填寫棟舍全部補 0 頭", "info");
+          renderEntryViews();
+          showToast("已將本頁空白欄全部補 0 頭", "info");
         } else if (action === "clear-inputs") {
           const filtered = state.batches.filter(b => b.stage === state.activeStage);
           filtered.forEach(b => {
             delete state.draftInputs[b.id];
             delete state.draftNotes[b.id];
           });
-          renderEntryTable();
-          showToast("已清空本頁尚未儲存的輸入", "info");
+          renderEntryViews();
+          showToast("已清空尚未儲存的輸入", "info");
         } else if (action === "submit-daily") {
           submitDailyRecords();
         } else if (action === "delete-log") {
           const logId = actionBtn.getAttribute("data-log-id");
           state.logs = state.logs.filter(l => l.id !== logId);
           saveState();
-          renderEntryTable();
+          renderEntryViews();
           renderHistoryTable();
-          showToast("已刪除該筆登錄紀錄", "info");
+          showToast("已刪除該筆紀錄", "info");
         } else if (action === "dash-filter") {
           state.dashFilter = actionBtn.getAttribute("data-filter");
           renderDashboard();
@@ -1853,16 +1911,16 @@
             b.histDead = Number(document.getElementById(`edit-dead-${idx}`).value) || 0;
             delete state.weekOverrides[b.id];
             saveState();
-            renderEntryTable();
-            showToast(`已更新「${b.barn}」批次參數並重算週齡`, "success");
+            renderEntryViews();
+            showToast(`已更新「${b.barn}」批次資料`, "success");
           }
         } else if (action === "reset-batches") {
           state.batches = JSON.parse(JSON.stringify(DEFAULT_BATCHES));
           state.weekOverrides = {};
           saveState();
           renderBatchEditTable();
-          renderEntryTable();
-          showToast("已還原為 Excel 預設在養批次資料", "info");
+          renderEntryViews();
+          showToast("已還原為預設在養批次", "info");
         } else if (action === "copy-gas-code") {
           copyGasCode();
         } else if (action === "save-settings") {
@@ -1872,17 +1930,18 @@
         }
       });
 
-      // 監聽輸入框即時變動（數字輸入、備註、日期、下拉選單）
       document.addEventListener("input", function (e) {
         const target = e.target;
         if (target.classList.contains("daily-death-input")) {
           const batchId = target.getAttribute("data-batch-id");
           if (target.value === "") {
             delete state.draftInputs[batchId];
+            syncBatchInputsAndVisuals(batchId, undefined);
           } else {
-            state.draftInputs[batchId] = Math.max(0, Number(target.value));
+            const val = Math.max(0, Number(target.value));
+            state.draftInputs[batchId] = val;
+            syncBatchInputsAndVisuals(batchId, val);
           }
-          updateSingleRowVisual(batchId);
         } else if (target.classList.contains("daily-note-input")) {
           const batchId = target.getAttribute("data-batch-id");
           state.draftNotes[batchId] = target.value;
@@ -1905,7 +1964,7 @@
             if (box) box.classList.add("hidden");
           }
         } else if (target.id === "logDateInput" || target.id === "evalModeSelect") {
-          renderEntryTable();
+          renderEntryViews();
           if (!document.getElementById("view-dashboard").classList.contains("hidden")) {
             renderDashboard();
           }
@@ -1917,32 +1976,28 @@
           const batchId = target.getAttribute("data-batch-id");
           state.weekOverrides[batchId] = Number(target.value);
           saveState();
-          renderEntryTable();
+          renderEntryViews();
         }
       });
 
-      // 支援在人員輸入框按 Enter 直接新增
       document.addEventListener("keydown", function (e) {
         if (e.key === "Enter") {
           if (e.target.id === "newReporterInput") {
             e.preventDefault();
             if (addNewReporter(e.target.value)) {
               e.target.value = "";
-              showToast(`已新增並選取填報人員「${state.lastReporter}」`, "success");
+              showToast(`已新增並選取「${state.lastReporter}」`, "success");
             }
           } else if (e.target.id === "settingsNewReporterInput") {
             e.preventDefault();
             if (addNewReporter(e.target.value)) {
               e.target.value = "";
-              showToast(`已將「${state.lastReporter}」加入下拉名單`, "success");
+              showToast(`已將「${state.lastReporter}」加入名單`, "success");
             }
           }
         }
       });
 
-      // =========================================================================
-      // 12. 輔助函式與畫面初始化
-      // =========================================================================
       function escapeHtml(str) {
         return String(str || "")
           .replace(/&/g, "&amp;")
@@ -1962,13 +2017,13 @@
           info: "bg-slate-800 text-white border-slate-600"
         };
         const toast = document.createElement("div");
-        toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-bold transition-all ${colors[type] || colors.info}`;
+        toast.className = `pointer-events-auto px-3 py-2 rounded-xl shadow-lg border text-xs sm:text-sm font-bold transition-all ${colors[type] || colors.info}`;
         toast.textContent = message;
         container.appendChild(toast);
         setTimeout(() => {
           toast.style.opacity = "0";
           setTimeout(() => toast.remove(), 300);
-        }, 3500);
+        }, 3200);
       }
 
       window.addEventListener("DOMContentLoaded", function () {
