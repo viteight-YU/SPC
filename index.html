@@ -414,6 +414,7 @@
   </div>
   <div class="nav-tabs">
     <button type="button" class="nav-btn active" data-tab="input">每日登錄</button>
+    <button type="button" class="nav-btn" data-tab="records">死汰紀錄</button>
     <button type="button" class="nav-btn" data-tab="board">育成率看板</button>
   </div>
 </div>
@@ -426,6 +427,7 @@
         <button type="button" id="btnStageNursery" class="seg-btn active" data-stage="nursery">保育段</button>
         <button type="button" id="btnStageFinisher" class="seg-btn" data-stage="finisher">肉豬段</button>
       </div>
+      <button type="button" id="btnPullCloudNow" class="btn-new" title="同步最新棟舍與紀錄">🔄 同步</button>
       <button type="button" id="btnOpenNewBatch" class="btn-new">＋新入舍</button>
     </div>
 
@@ -454,7 +456,25 @@
   </div>
 </div>
 
-<!-- 分頁 2：員工育成率看板 -->
+
+<!-- 分頁 2：全場死汰與異動紀錄（跨手機雲端同步） -->
+<div id="tab-records" class="dash-wrap hidden">
+  <div class="row-flex" style="margin-bottom:8px;">
+    <select id="recFilterStage" style="flex:1;">
+      <option value="ALL">全部階段</option>
+      <option value="保育段">僅看保育段</option>
+      <option value="肉豬段">僅看肉豬段</option>
+    </select>
+    <select id="recFilterBarn" style="flex:1;">
+      <option value="ALL">全部棟舍</option>
+    </select>
+    <button type="button" id="btnRefreshRecords" class="btn-new">🔄 更新</button>
+  </div>
+  <div id="recordsSummaryBar" style="font-size:12px;color:#475569;margin-bottom:8px;font-weight:700;"></div>
+  <div id="recordsCardList"></div>
+</div>
+
+<!-- 分頁 3：員工育成率看板 -->
 <div id="tab-board" class="dash-wrap hidden">
   <div class="seg-wrap" style="margin-bottom:10px;">
     <button type="button" class="seg-btn active" id="boardStageNursery" data-bstage="nursery">保育段</button>
@@ -524,6 +544,7 @@
 
 <script>
 
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbz4vu_queM48nHzOmMW6yC6IA7snavkOdOJAvf_OugEHmYaiPzcJwWpi-7xYMAB2mRmMQ/exec";
 const DEFAULT_NURSERY_THRESHOLDS = {
   "7-1A":  {5:[0.27,0.38],6:[0.87,1.39],7:[2.03,3.13],8:[1.98,2.94],9:[3.28,5.03],10:[0.99,1.51],11:[1.00,1.46],12:[1.20,1.90],13:[0.74,1.17],14:[0.58,0.92],15:[0.10,0.15]},
   "7-1B":  {5:[0.55,0.81],6:[1.34,2.03],7:[1.74,2.62],8:[3.34,5.00],9:[2.62,4.01],10:[1.10,1.63],11:[0.55,0.81],12:[0.58,0.93],13:[1.09,1.74],14:[0.73,1.16],15:[0.15,0.23]},
@@ -747,6 +768,82 @@ function renderBarnCards() {
   document.getElementById('checkProgressText').textContent = `已確認 ${confirmedCount} / ${barns.length} 棟`;
 }
 
+
+async function pullFromCloud(silent = false) {
+  const gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
+  const dot = document.getElementById('syncDot');
+  if (!gasUrl) return;
+  if (!navigator.onLine) {
+    dot.className = 'sync-dot offline';
+    if (!silent) showToast('目前無網路，使用離線資料');
+    return;
+  }
+  try {
+    const res = await fetch(gasUrl);
+    const data = await res.json();
+    if (data.status === 'ok') {
+      if (Array.isArray(data.barns) && data.barns.length > 0) {
+        setBarns(data.barns);
+      }
+      if (Array.isArray(data.logs) && data.logs.length > 0) {
+        saveJSON(STORAGE_KEYS.LOGS, data.logs);
+      }
+      dot.className = 'sync-dot online';
+      renderBarnCards();
+      if (!document.getElementById('tab-records').classList.contains('hidden')) renderRecordsTab();
+      if (!document.getElementById('tab-board').classList.contains('hidden')) renderEmployeeBoard();
+      if (!silent) showToast('✔ 已從雲端同步最新棟舍與死汰紀錄');
+    }
+  } catch (err) {
+    dot.className = 'sync-dot offline';
+    if (!silent) showToast('同步失敗，請確認網路或權限');
+  }
+}
+
+function renderRecordsTab() {
+  const logs = loadJSON(STORAGE_KEYS.LOGS, []);
+  const stgFilter = document.getElementById('recFilterStage').value;
+  const barnSel = document.getElementById('recFilterBarn');
+  const curBarnVal = barnSel.value || 'ALL';
+
+  const allBarns = Array.from(new Set(getBarns().map(b => b.barn)));
+  barnSel.innerHTML = `<option value="ALL">全部棟舍</option>` + allBarns.map(bn => `<option value="${bn}" ${bn===curBarnVal?'selected':''}>${bn}</option>`).join('');
+
+  const filtered = logs.filter(ev => {
+    if (stgFilter !== 'ALL' && ev.stage !== stgFilter) return false;
+    if (barnSel.value !== 'ALL' && ev.barn !== barnSel.value) return false;
+    return true;
+  });
+
+  const deadSum = filtered.reduce((s, ev) => s + (Number(ev.deltaDead) || 0), 0);
+  document.getElementById('recordsSummaryBar').textContent = `共 ${filtered.length} 筆紀錄 ｜ 篩選範圍死汰合計：${deadSum} 頭`;
+
+  let html = '';
+  filtered.forEach(ev => {
+    const isRed = String(ev.alertLevel||'').includes('紅燈');
+    const isYel = String(ev.alertLevel||'').includes('黃燈');
+    const bg = isRed ? '#fef2f2' : (isYel ? '#fefce8' : '#fff');
+    const bd = isRed ? '#fca5a5' : (isYel ? '#fde047' : '#e2e8f0');
+    const mainVal = ev.type === '每日死汰'
+      ? `死亡 <strong>${ev.deltaDead || 0}</strong> 頭`
+      : `${ev.type} <strong>${ev.moveCount || ev.deltaDead || 0}</strong> 頭`;
+
+    html += `
+      <div style="background:${bg};border:1px solid ${bd};border-radius:9px;padding:9px 11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-weight:800;font-size:14px;">${ev.barn || ''} <span style="font-size:12px;color:#64748b;font-weight:600;">(${ev.stage || ''} · ${ev.date || ''})</span></div>
+          <div style="font-size:12px;color:#475569;margin-top:2px;">填報人：${ev.staff || '-'} ${ev.targetBarn ? '｜ 去向：' + ev.targetBarn : ''}</div>
+        </div>
+        <div style="text-align:right;white-space:nowrap;">
+          <div style="font-size:14px;color:#0f172a;">${mainVal}</div>
+          <div style="font-size:11px;color:#64748b;">剩餘 ${ev.remainAlive !== undefined ? ev.remainAlive : '-'} 頭</div>
+        </div>
+      </div>
+    `;
+  });
+  document.getElementById('recordsCardList').innerHTML = html || '<div style="text-align:center;padding:30px;color:#64748b;font-size:14px;">尚無符合條件的死汰或異動紀錄</div>';
+}
+
 function renderEmployeeBoard() {
   const reportDate = document.getElementById('reportDate').value;
   const barns = getBarns().filter(b => b.stage === boardStage && b.status === 'active');
@@ -925,7 +1022,7 @@ function enqueueEvent(evt) {
 
 async function flushSyncQueue() {
   const q = loadJSON(STORAGE_KEYS.QUEUE, []);
-  const gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || '';
+  const gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
   const dot = document.getElementById('syncDot');
   const retryBtn = document.getElementById('btnRetrySync');
   const qCountEl = document.getElementById('queueCount');
@@ -960,10 +1057,16 @@ document.addEventListener('click', (e) => {
   if (target.dataset.tab) {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     target.classList.add('active');
-    const isInput = target.dataset.tab === 'input';
-    document.getElementById('tab-input').classList.toggle('hidden', !isInput);
-    document.getElementById('tab-board').classList.toggle('hidden', isInput);
-    if (!isInput) renderEmployeeBoard();
+    const tab = target.dataset.tab;
+    document.getElementById('tab-input').classList.toggle('hidden', tab !== 'input');
+    document.getElementById('tab-records').classList.toggle('hidden', tab !== 'records');
+    document.getElementById('tab-board').classList.toggle('hidden', tab !== 'board');
+    if (tab === 'records') renderRecordsTab();
+    if (tab === 'board') renderEmployeeBoard();
+    return;
+  }
+  if (target.id === 'btnPullCloudNow' || target.id === 'btnRefreshRecords') {
+    pullFromCloud(false);
     return;
   }
 
@@ -1234,6 +1337,7 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (t.id === 'reportDate') { renderBarnCards(); return; }
+  if (t.id === 'recFilterStage' || t.id === 'recFilterBarn') { renderRecordsTab(); return; }
   if (t.dataset.action === 'input-dead') {
     const id = t.dataset.id;
     dailyInputs[id] = Math.max(0, Math.floor(Number(t.value || 0)));
@@ -1254,6 +1358,7 @@ window.addEventListener('offline', flushSyncQueue);
   renderStaffSelect();
   renderBarnCards();
   flushSyncQueue();
+  pullFromCloud(true);
 })();
 </script>
 </body>
