@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>現場每日死汰登錄</title>
+<title>大峯牧場｜保育肉豬每日異動紀錄</title>
 <style>
   :root {
     --bg: #f8fafc;
@@ -36,7 +36,7 @@
     justify-content: space-between;
   }
   .topbar-title {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 800;
     display: flex;
     align-items: center;
@@ -48,19 +48,21 @@
     border-radius: 50%;
     background: #94a3b8;
     display: inline-block;
+    flex-shrink: 0;
   }
   .sync-dot.online { background: #10b981; }
   .sync-dot.offline { background: #f59e0b; }
-  .nav-tabs { display: flex; gap: 4px; }
+  .nav-tabs { display: flex; gap: 3px; }
   .nav-btn {
     border: none;
     background: transparent;
     color: #cbd5e1;
-    padding: 5px 10px;
+    padding: 5px 8px;
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
+    white-space: nowrap;
   }
   .nav-btn.active {
     background: #fff;
@@ -454,7 +456,7 @@
 <div class="topbar">
   <div class="topbar-title">
     <span id="syncDot" class="sync-dot"></span>
-    現場死汰登錄
+    大峯牧場｜每日異動
   </div>
   <div class="nav-tabs">
     <button type="button" class="nav-btn active" data-tab="input">每日登錄</button>
@@ -472,7 +474,7 @@
         <button type="button" id="btnStageFinisher" class="seg-btn" data-stage="finisher">肉豬段</button>
       </div>
       <button type="button" id="btnPullCloudNow" class="btn-new" title="同步最新棟舍與紀錄">🔄 同步</button>
-      <button type="button" id="btnHardResetCache" class="btn-new btn-reset-cache" title="清除手機舊快取並以Google試算表為準重載">🧹 重載</button>
+      <button type="button" id="btnHardResetCache" class="btn-new btn-reset-cache" title="清除手機舊快取並重新從試算表載入">🧹 重載</button>
       <button type="button" id="btnOpenNewBatch" class="btn-new">＋新入舍</button>
     </div>
 
@@ -614,7 +616,8 @@
 <div id="toast" class="toast"></div>
 
 <script>
-const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbz4vu_queM48nHzOmMW6yC6IA7snavkOdOJAvf_OugEHmYaiPzcJwWpi-7xYMAB2mRmMQ/exec";
+const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbxj6l6wIMuXkfiqE5F8b9L1W5PGNvP6ZQG6AKrekNcV48equTfrJFPG3WclOZnuox3AyA/exec";
+
 const DEFAULT_NURSERY_THRESHOLDS = {
   "7-1A":  {5:[0.27,0.38],6:[0.87,1.39],7:[2.03,3.13],8:[1.98,2.94],9:[3.28,5.03],10:[0.99,1.51],11:[1.00,1.46],12:[1.20,1.90],13:[0.74,1.17],14:[0.58,0.92],15:[0.10,0.15]},
   "7-1B":  {5:[0.55,0.81],6:[1.34,2.03],7:[1.74,2.62],8:[3.34,5.00],9:[2.62,4.01],10:[1.10,1.63],11:[0.55,0.81],12:[0.58,0.93],13:[1.09,1.74],14:[0.73,1.16],15:[0.15,0.23]},
@@ -667,22 +670,62 @@ const DEFAULT_FINISHER_THRESHOLDS = {
   "37棟": {13:[0.08,0.29],14:[0.32,0.97],15:[0.81,1.40],16:[0.86,1.57],17:[1.05,1.52],18:[1.16,1.61],19:[1.02,1.14],20:[0.90,1.29],21:[0.74,0.81],22:[0.50,0.80],23:[0.54,0.92],24:[0.39,0.78],25:[0.32,0.54],26:[0.27,0.51],27:[0.12,0.16],28:[0.26,0.32],29:[0.18,0.11],30:[0.14,0.05],31:[0.08,0.03],32:[0.08,0.05],33:[0.03,0.06],34:[0.06,0.01],35:[0.05,0.01]}
 };
 
-const INITIAL_BARNS = [{"id": "N_7-3A", "stage": "nursery", "barn": "7-3A", "inDate": "2026-09-20", "birthDate": "2026-08-15", "initHead": 1040, "dead": 418, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 0, "6": 15, "7": 33, "8": 36, "9": 94, "10": 55, "11": 59, "12": 27, "13": 32, "14": 34, "15": 30, "16": 3}, "status": "active"}, {"id": "N_7-3B", "stage": "nursery", "barn": "7-3B", "inDate": "2026-09-24", "birthDate": "2026-08-20", "initHead": 1030, "dead": 270, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 2, "weekly": {"5": 1, "6": 10, "7": 24, "8": 44, "9": 59, "10": 42, "11": 13, "12": 24, "13": 20, "14": 31, "15": 2}, "status": "active"}, {"id": "N_7-5A", "stage": "nursery", "barn": "7-5A", "inDate": "2026-10-01", "birthDate": "2026-08-30", "initHead": 1040, "dead": 338, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"5": 1, "6": 8, "7": 19, "8": 56, "9": 79, "10": 86, "11": 32, "12": 16, "13": 36, "14": 5}, "status": "active"}, {"id": "N_7-5B", "stage": "nursery", "barn": "7-5B", "inDate": "2026-10-03", "birthDate": "2026-09-02", "initHead": 1020, "dead": 196, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 0, "6": 2, "7": 9, "8": 23, "9": 39, "10": 35, "11": 40, "12": 23, "13": 25, "14": 0}, "status": "active"}, {"id": "N_7-6A", "stage": "nursery", "barn": "7-6A", "inDate": "2026-10-08", "birthDate": "2026-09-05", "initHead": 1020, "dead": 280, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 10, "6": 18, "7": 44, "8": 63, "9": 65, "10": 48, "11": 13, "12": 18, "13": 1}, "status": "active"}, {"id": "N_7-6B", "stage": "nursery", "barn": "7-6B", "inDate": "2026-10-13", "birthDate": "2026-09-07", "initHead": 1020, "dead": 266, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 1, "6": 11, "7": 43, "8": 100, "9": 57, "10": 31, "11": 23, "12": 0}, "status": "active"}, {"id": "N_7-7A", "stage": "nursery", "barn": "7-7A", "inDate": "2026-10-13", "birthDate": "2026-09-09", "initHead": 983, "dead": 285, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 13, "weekly": {"5": 3, "6": 16, "7": 41, "8": 46, "9": 61, "10": 69, "11": 36, "12": 13}, "status": "active"}, {"id": "N_7-7B", "stage": "nursery", "barn": "7-7B", "inDate": "2026-10-19", "birthDate": "2026-09-14", "initHead": 1040, "dead": 280, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 22, "6": 40, "7": 51, "8": 66, "9": 69, "10": 29, "11": 3}, "status": "active"}, {"id": "N_7-8A", "stage": "nursery", "barn": "7-8A", "inDate": "2026-10-20", "birthDate": "2026-09-16", "initHead": 984, "dead": 311, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 7, "6": 47, "7": 65, "8": 76, "9": 99, "10": 16, "11": 1}, "status": "active"}, {"id": "N_7-8B", "stage": "nursery", "barn": "7-8B", "inDate": "2026-10-20", "birthDate": "2026-09-18", "initHead": 968, "dead": 272, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 2, "weekly": {"5": 15, "6": 35, "7": 51, "8": 56, "9": 88, "10": 25, "11": 2}, "status": "active"}, {"id": "N_7-9A", "stage": "nursery", "barn": "7-9A", "inDate": "2026-10-27", "birthDate": "2026-09-23", "initHead": 1040, "dead": 148, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 15, "6": 37, "7": 29, "8": 36, "9": 28, "10": 3}, "status": "active"}, {"id": "N_7-9B", "stage": "nursery", "barn": "7-9B", "inDate": "2026-10-27", "birthDate": "2026-09-23", "initHead": 980, "dead": 142, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 8, "weekly": {"5": 6, "6": 20, "7": 27, "8": 30, "9": 51, "10": 8}, "status": "active"}, {"id": "N_18A", "stage": "nursery", "barn": "18A", "inDate": "2026-11-02", "birthDate": "2026-09-25", "initHead": 585, "dead": 102, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 13, "weekly": {"5": 7, "6": 23, "7": 43, "8": 16, "9": 13}, "status": "active"}, {"id": "N_18B", "stage": "nursery", "barn": "18B", "inDate": "2026-11-07", "birthDate": "2026-09-30", "initHead": 607, "dead": 61, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 0, "6": 17, "7": 27, "8": 14, "9": 3}, "status": "active"}, {"id": "N_19A", "stage": "nursery", "barn": "19A", "inDate": "2026-11-07", "birthDate": "2026-10-02", "initHead": 600, "dead": 53, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 0, "6": 20, "7": 25, "8": 8, "9": 0}, "status": "active"}, {"id": "N_19B", "stage": "nursery", "barn": "19B", "inDate": "2026-11-11", "birthDate": "2026-10-05", "initHead": 600, "dead": 53, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 10, "6": 26, "7": 14, "8": 3}, "status": "active"}, {"id": "N_7-10A", "stage": "nursery", "barn": "7-10A", "inDate": "2026-11-11", "birthDate": "2026-10-06", "initHead": 989, "dead": 69, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 6, "weekly": {"5": 12, "6": 25, "7": 26, "8": 6}, "status": "active"}, {"id": "N_7-10B", "stage": "nursery", "barn": "7-10B", "inDate": "2026-11-17", "birthDate": "2026-10-09", "initHead": 1005, "dead": 30, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 12, "weekly": {"5": 1, "6": 17, "7": 12}, "status": "active"}, {"id": "N_7-11A", "stage": "nursery", "barn": "7-11A", "inDate": "2026-11-20", "birthDate": "2026-10-10", "initHead": 1040, "dead": 8, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 0, "6": 5, "7": 3}, "status": "active"}, {"id": "N_7-1A", "stage": "nursery", "barn": "7-1A", "inDate": "2026-11-20", "birthDate": "2026-10-15", "initHead": 1340, "dead": 8, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 1, "6": 6, "7": 1}, "status": "active"}, {"id": "N_7-1B", "stage": "nursery", "barn": "7-1B", "inDate": "2026-11-27", "birthDate": "2026-10-20", "initHead": 1010, "dead": 1, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 0, "6": 1}, "status": "active"}, {"id": "N_7-2A", "stage": "nursery", "barn": "7-2A", "inDate": "2026-11-27", "birthDate": "2026-10-20", "initHead": 210, "dead": 2, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 2, "6": 0}, "status": "active"}, {"id": "F_25棟", "stage": "finisher", "barn": "25棟", "inDate": "2026-11-23", "birthDate": "2026-05-26", "initHead": 1600, "dead": 11, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"26": 11, "27": 0}, "status": "active"}, {"id": "F_24棟", "stage": "finisher", "barn": "24棟", "inDate": "2026-11-14", "birthDate": "2026-08-01", "initHead": 2200, "dead": 265, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 12, "weekly": {"15": 7, "16": 134, "17": 112, "18": 12}, "status": "active"}, {"id": "F_33棟", "stage": "finisher", "barn": "33棟", "inDate": "2026-11-09", "birthDate": "2026-07-27", "initHead": 1418, "dead": 75, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"14": 14, "15": 29, "16": 27, "17": 5}, "status": "active"}, {"id": "F_32棟", "stage": "finisher", "barn": "32棟", "inDate": "2026-11-05", "birthDate": "2026-07-22", "initHead": 1549, "dead": 67, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 6, "15": 14, "16": 26, "17": 21, "18": 0}, "status": "active"}, {"id": "F_35棟", "stage": "finisher", "barn": "35棟", "inDate": "2026-10-29", "birthDate": "2026-04-30", "initHead": 1600, "dead": 2, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"27": 0, "28": 1, "29": 0, "30": 0, "31": 1, "32": 0}, "status": "active"}, {"id": "F_21棟", "stage": "finisher", "barn": "21棟", "inDate": "2026-10-28", "birthDate": "2026-04-20", "initHead": 1600, "dead": 1, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"27": 0, "28": 1, "29": 0, "30": 0, "31": 0, "32": 0}, "status": "active"}, {"id": "F_27棟", "stage": "finisher", "barn": "27棟", "inDate": "2026-10-28", "birthDate": "2026-07-18", "initHead": 2022, "dead": 149, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"14": 12, "15": 31, "16": 40, "17": 26, "18": 35, "19": 5}, "status": "active"}, {"id": "F_34棟", "stage": "finisher", "barn": "34棟", "inDate": "2026-10-24", "birthDate": "2026-05-05", "initHead": 1600, "dead": 18, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"24": 1, "25": 2, "26": 2, "27": 2, "28": 0, "29": 11, "30": 0}, "status": "active"}, {"id": "F_28棟", "stage": "finisher", "barn": "28棟", "inDate": "2026-10-12", "birthDate": "2026-06-29", "initHead": 2349, "dead": 347, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"15": 40, "16": 113, "17": 57, "18": 31, "19": 40, "20": 26, "21": 35, "22": 5}, "status": "active"}, {"id": "F_23棟", "stage": "finisher", "barn": "23棟", "inDate": "2026-10-05", "birthDate": "2026-06-24", "initHead": 2149, "dead": 119, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 8, "15": 39, "16": 16, "17": 26, "18": 7, "19": 10, "20": 10, "21": 3, "22": 0}, "status": "active"}, {"id": "F_22棟", "stage": "finisher", "barn": "22棟", "inDate": "2026-09-25", "birthDate": "2026-06-18", "initHead": 1722, "dead": 179, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 4, "15": 31, "16": 18, "17": 34, "18": 27, "19": 1, "20": 6, "21": 7, "22": 29, "23": 22, "24": 0}, "status": "active"}, {"id": "F_30棟", "stage": "finisher", "barn": "30棟", "inDate": "2026-09-18", "birthDate": "2026-06-11", "initHead": 2078, "dead": 332, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"14": 2, "15": 3, "16": 16, "17": 27, "18": 42, "19": 29, "20": 23, "21": 46, "22": 77, "23": 40, "24": 22, "25": 5}, "status": "active"}, {"id": "F_26棟", "stage": "finisher", "barn": "26棟", "inDate": "2026-09-04", "birthDate": "2026-05-26", "initHead": 2366, "dead": 478, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"15": 8, "16": 43, "17": 65, "18": 34, "19": 61, "20": 41, "21": 36, "22": 16, "23": 40, "24": 34, "25": 50, "26": 29, "27": 21, "28": 0}, "status": "active"}, {"id": "F_36棟", "stage": "finisher", "barn": "36棟", "inDate": "2026-08-06", "birthDate": "2026-05-05", "initHead": 1803, "dead": 108, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"13": 0, "14": 5, "15": 3, "16": 5, "17": 14, "18": 10, "19": 10, "20": 10, "21": 4, "22": 10, "23": 15, "24": 13, "25": 3, "26": 6, "27": 0, "28": 0, "29": 0, "30": 0}, "status": "active"}, {"id": "F_37棟", "stage": "finisher", "barn": "37棟", "inDate": "2026-08-03", "birthDate": "2026-04-30", "initHead": 2056, "dead": 67, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"13": 0, "14": 3, "15": 3, "16": 2, "17": 2, "18": 6, "19": 5, "20": 5, "21": 12, "22": 4, "23": 8, "24": 8, "25": 4, "26": 3, "27": 1, "28": 0, "29": 1, "30": 0}, "status": "active"}, {"id": "F_20棟", "stage": "finisher", "barn": "20棟", "inDate": "2026-07-30", "birthDate": "2026-04-20", "initHead": 1831, "dead": 191, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 2, "15": 10, "16": 4, "17": 10, "18": 19, "19": 15, "20": 40, "21": 30, "22": 11, "23": 18, "24": 12, "25": 10, "26": 5, "27": 2, "28": 0, "29": 1, "30": 1, "31": 1, "32": 0}, "status": "active"}];
+const INITIAL_BARNS = [
+  {"id": "N_7-3A", "stage": "nursery", "barn": "7-3A", "inDate": "2026-09-20", "birthDate": "2026-08-15", "initHead": 1040, "dead": 418, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 0, "6": 15, "7": 33, "8": 36, "9": 94, "10": 55, "11": 59, "12": 27, "13": 32, "14": 34, "15": 30, "16": 3}, "status": "active"},
+  {"id": "N_7-3B", "stage": "nursery", "barn": "7-3B", "inDate": "2026-09-24", "birthDate": "2026-08-20", "initHead": 1030, "dead": 270, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 2, "weekly": {"5": 1, "6": 10, "7": 24, "8": 44, "9": 59, "10": 42, "11": 13, "12": 24, "13": 20, "14": 31, "15": 2}, "status": "active"},
+  {"id": "N_7-5A", "stage": "nursery", "barn": "7-5A", "inDate": "2026-10-01", "birthDate": "2026-08-30", "initHead": 1040, "dead": 338, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"5": 1, "6": 8, "7": 19, "8": 56, "9": 79, "10": 86, "11": 32, "12": 16, "13": 36, "14": 5}, "status": "active"},
+  {"id": "N_7-5B", "stage": "nursery", "barn": "7-5B", "inDate": "2026-10-03", "birthDate": "2026-09-02", "initHead": 1020, "dead": 196, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 0, "6": 2, "7": 9, "8": 23, "9": 39, "10": 35, "11": 40, "12": 23, "13": 25, "14": 0}, "status": "active"},
+  {"id": "N_7-6A", "stage": "nursery", "barn": "7-6A", "inDate": "2026-10-08", "birthDate": "2026-09-05", "initHead": 1020, "dead": 280, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 10, "6": 18, "7": 44, "8": 63, "9": 65, "10": 48, "11": 13, "12": 18, "13": 1}, "status": "active"},
+  {"id": "N_7-6B", "stage": "nursery", "barn": "7-6B", "inDate": "2026-10-13", "birthDate": "2026-09-07", "initHead": 1020, "dead": 266, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 1, "6": 11, "7": 43, "8": 100, "9": 57, "10": 31, "11": 23, "12": 0}, "status": "active"},
+  {"id": "N_7-7A", "stage": "nursery", "barn": "7-7A", "inDate": "2026-10-13", "birthDate": "2026-09-09", "initHead": 983, "dead": 285, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 13, "weekly": {"5": 3, "6": 16, "7": 41, "8": 46, "9": 61, "10": 69, "11": 36, "12": 13}, "status": "active"},
+  {"id": "N_7-7B", "stage": "nursery", "barn": "7-7B", "inDate": "2026-10-19", "birthDate": "2026-09-14", "initHead": 1040, "dead": 280, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 22, "6": 40, "7": 51, "8": 66, "9": 69, "10": 29, "11": 3}, "status": "active"},
+  {"id": "N_7-8A", "stage": "nursery", "barn": "7-8A", "inDate": "2026-10-20", "birthDate": "2026-09-16", "initHead": 984, "dead": 311, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 7, "6": 47, "7": 65, "8": 76, "9": 99, "10": 16, "11": 1}, "status": "active"},
+  {"id": "N_7-8B", "stage": "nursery", "barn": "7-8B", "inDate": "2026-10-20", "birthDate": "2026-09-18", "initHead": 968, "dead": 272, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 2, "weekly": {"5": 15, "6": 35, "7": 51, "8": 56, "9": 88, "10": 25, "11": 2}, "status": "active"},
+  {"id": "N_7-9A", "stage": "nursery", "barn": "7-9A", "inDate": "2026-10-27", "birthDate": "2026-09-23", "initHead": 1040, "dead": 148, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 15, "6": 37, "7": 29, "8": 36, "9": 28, "10": 3}, "status": "active"},
+  {"id": "N_7-9B", "stage": "nursery", "barn": "7-9B", "inDate": "2026-10-27", "birthDate": "2026-09-23", "initHead": 980, "dead": 142, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 8, "weekly": {"5": 6, "6": 20, "7": 27, "8": 30, "9": 51, "10": 8}, "status": "active"},
+  {"id": "N_18A", "stage": "nursery", "barn": "18A", "inDate": "2026-11-02", "birthDate": "2026-09-25", "initHead": 585, "dead": 102, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 13, "weekly": {"5": 7, "6": 23, "7": 43, "8": 16, "9": 13}, "status": "active"},
+  {"id": "N_18B", "stage": "nursery", "barn": "18B", "inDate": "2026-11-07", "birthDate": "2026-09-30", "initHead": 607, "dead": 61, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 0, "6": 17, "7": 27, "8": 14, "9": 3}, "status": "active"},
+  {"id": "N_19A", "stage": "nursery", "barn": "19A", "inDate": "2026-11-07", "birthDate": "2026-10-02", "initHead": 600, "dead": 53, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 0, "6": 20, "7": 25, "8": 8, "9": 0}, "status": "active"},
+  {"id": "N_19B", "stage": "nursery", "barn": "19B", "inDate": "2026-11-11", "birthDate": "2026-10-05", "initHead": 600, "dead": 53, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 10, "6": 26, "7": 14, "8": 3}, "status": "active"},
+  {"id": "N_7-10A", "stage": "nursery", "barn": "7-10A", "inDate": "2026-11-11", "birthDate": "2026-10-06", "initHead": 989, "dead": 69, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 6, "weekly": {"5": 12, "6": 25, "7": 26, "8": 6}, "status": "active"},
+  {"id": "N_7-10B", "stage": "nursery", "barn": "7-10B", "inDate": "2026-11-17", "birthDate": "2026-10-09", "initHead": 1005, "dead": 30, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 12, "weekly": {"5": 1, "6": 17, "7": 12}, "status": "active"},
+  {"id": "N_7-11A", "stage": "nursery", "barn": "7-11A", "inDate": "2026-11-20", "birthDate": "2026-10-10", "initHead": 1040, "dead": 8, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 3, "weekly": {"5": 0, "6": 5, "7": 3}, "status": "active"},
+  {"id": "N_7-1A", "stage": "nursery", "barn": "7-1A", "inDate": "2026-11-20", "birthDate": "2026-10-15", "initHead": 1340, "dead": 8, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 1, "6": 6, "7": 1}, "status": "active"},
+  {"id": "N_7-1B", "stage": "nursery", "barn": "7-1B", "inDate": "2026-11-27", "birthDate": "2026-10-20", "initHead": 1010, "dead": 1, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 1, "weekly": {"5": 0, "6": 1}, "status": "active"},
+  {"id": "N_7-2A", "stage": "nursery", "barn": "7-2A", "inDate": "2026-11-27", "birthDate": "2026-10-20", "initHead": 210, "dead": 2, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"5": 2, "6": 0}, "status": "active"},
+  {"id": "F_20棟", "stage": "finisher", "barn": "20棟", "inDate": "2026-07-30", "birthDate": "2026-04-20", "initHead": 1831, "dead": 191, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 2, "15": 10, "16": 4, "17": 10, "18": 19, "19": 15, "20": 40, "21": 30, "22": 11, "23": 18, "24": 12, "25": 10, "26": 5, "27": 2, "28": 0, "29": 1, "30": 1, "31": 1, "32": 0}, "status": "active"},
+  {"id": "F_21棟", "stage": "finisher", "barn": "21棟", "inDate": "2026-10-28", "birthDate": "2026-04-20", "initHead": 1600, "dead": 1, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"27": 0, "28": 1, "29": 0, "30": 0, "31": 0, "32": 0}, "status": "active"},
+  {"id": "F_22棟", "stage": "finisher", "barn": "22棟", "inDate": "2026-09-25", "birthDate": "2026-06-18", "initHead": 1722, "dead": 179, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 4, "15": 31, "16": 18, "17": 34, "18": 27, "19": 1, "20": 6, "21": 7, "22": 29, "23": 22, "24": 0}, "status": "active"},
+  {"id": "F_23棟", "stage": "finisher", "barn": "23棟", "inDate": "2026-10-05", "birthDate": "2026-06-24", "initHead": 2149, "dead": 119, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 8, "15": 39, "16": 16, "17": 26, "18": 7, "19": 10, "20": 10, "21": 3, "22": 0}, "status": "active"},
+  {"id": "F_24棟", "stage": "finisher", "barn": "24棟", "inDate": "2026-11-14", "birthDate": "2026-08-01", "initHead": 2200, "dead": 265, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 12, "weekly": {"15": 7, "16": 134, "17": 112, "18": 12}, "status": "active"},
+  {"id": "F_25棟", "stage": "finisher", "barn": "25棟", "inDate": "2026-11-23", "birthDate": "2026-05-26", "initHead": 1600, "dead": 11, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"26": 11, "27": 0}, "status": "active"},
+  {"id": "F_26棟", "stage": "finisher", "barn": "26棟", "inDate": "2026-09-04", "birthDate": "2026-05-26", "initHead": 2366, "dead": 478, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"15": 8, "16": 43, "17": 65, "18": 34, "19": 61, "20": 41, "21": 36, "22": 16, "23": 40, "24": 34, "25": 50, "26": 29, "27": 21, "28": 0}, "status": "active"},
+  {"id": "F_27棟", "stage": "finisher", "barn": "27棟", "inDate": "2026-10-28", "birthDate": "2026-07-18", "initHead": 2022, "dead": 149, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"14": 12, "15": 31, "16": 40, "17": 26, "18": 35, "19": 5}, "status": "active"},
+  {"id": "F_28棟", "stage": "finisher", "barn": "28棟", "inDate": "2026-10-12", "birthDate": "2026-06-29", "initHead": 2349, "dead": 347, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"15": 40, "16": 113, "17": 57, "18": 31, "19": 40, "20": 26, "21": 35, "22": 5}, "status": "active"},
+  {"id": "F_30棟", "stage": "finisher", "barn": "30棟", "inDate": "2026-09-18", "birthDate": "2026-06-11", "initHead": 2078, "dead": 332, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"14": 2, "15": 3, "16": 16, "17": 27, "18": 42, "19": 29, "20": 23, "21": 46, "22": 77, "23": 40, "24": 22, "25": 5}, "status": "active"},
+  {"id": "F_32棟", "stage": "finisher", "barn": "32棟", "inDate": "2026-11-05", "birthDate": "2026-07-22", "initHead": 1549, "dead": 67, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"14": 6, "15": 14, "16": 26, "17": 21, "18": 0}, "status": "active"},
+  {"id": "F_33棟", "stage": "finisher", "barn": "33棟", "inDate": "2026-11-09", "birthDate": "2026-07-27", "initHead": 1418, "dead": 75, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 5, "weekly": {"14": 14, "15": 29, "16": 27, "17": 5}, "status": "active"},
+  {"id": "F_34棟", "stage": "finisher", "barn": "34棟", "inDate": "2026-10-24", "birthDate": "2026-05-05", "initHead": 1600, "dead": 18, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"24": 1, "25": 2, "26": 2, "27": 2, "28": 0, "29": 11, "30": 0}, "status": "active"},
+  {"id": "F_35棟", "stage": "finisher", "barn": "35棟", "inDate": "2026-10-29", "birthDate": "2026-04-30", "initHead": 1600, "dead": 2, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"27": 0, "28": 1, "29": 0, "30": 0, "31": 1, "32": 0}, "status": "active"},
+  {"id": "F_36棟", "stage": "finisher", "barn": "36棟", "inDate": "2026-08-06", "birthDate": "2026-05-05", "initHead": 1803, "dead": 108, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"13": 0, "14": 5, "15": 3, "16": 5, "17": 14, "18": 10, "19": 10, "20": 10, "21": 4, "22": 10, "23": 15, "24": 13, "25": 3, "26": 6, "27": 0, "28": 0, "29": 0, "30": 0}, "status": "active"},
+  {"id": "F_37棟", "stage": "finisher", "barn": "37棟", "inDate": "2026-08-03", "birthDate": "2026-04-30", "initHead": 2056, "dead": 67, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"13": 0, "14": 3, "15": 3, "16": 2, "17": 2, "18": 6, "19": 5, "20": 5, "21": 12, "22": 4, "23": 8, "24": 8, "25": 4, "26": 3, "27": 1, "28": 0, "29": 1, "30": 0}, "status": "active"}
+];
 
 const STORAGE_KEYS = {
-  BARNS: 'pigfarm_barns_v3',
-  STAFF: 'pigfarm_staff_v3',
-  LOGS: 'pigfarm_logs_v3',
-  QUEUE: 'pigfarm_sync_queue_v3',
-  GAS_URL: 'pigfarm_gas_url_v3',
-  N_THRESH: 'pigfarm_n_thresh_v3',
-  F_THRESH: 'pigfarm_f_thresh_v3'
+  BARNS: 'dafeng_barns_v4',
+  STAFF: 'dafeng_staff_v4',
+  LOGS: 'dafeng_logs_v4',
+  QUEUE: 'dafeng_sync_queue_v4',
+  GAS_URL: 'dafeng_gas_url_v4',
+  N_THRESH: 'dafeng_n_thresh_v4',
+  F_THRESH: 'dafeng_f_thresh_v4'
 };
 
 let currentStage = 'nursery';
 let boardStage = 'nursery';
 let dailyInputs = {};
 let zeroConfirmed = {};
+let isSyncingQueue = false;
 
 function getLocalTodayStr() {
   const now = new Date();
@@ -704,7 +747,6 @@ function loadJSON(key, fallback) {
 }
 function saveJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
 
-// 自動去重：過濾同階段、同名且狀態為 active 的重複棟舍（優先保留頭數完整或已有死汰紀錄的一筆）
 function deduplicateBarns(list) {
   if (!Array.isArray(list)) return [];
   const seenActive = new Map();
@@ -816,7 +858,7 @@ function renderStaffSelect() {
     addOpt.textContent = '＋ 新增人員...';
     sel.appendChild(addOpt);
 
-    const lastStaff = localStorage.getItem('pigfarm_last_staff_v3');
+    const lastStaff = localStorage.getItem('dafeng_last_staff_v4');
     if (lastStaff && staffList.includes(lastStaff)) sel.value = lastStaff;
     newBox.classList.add('hidden');
   }
@@ -831,7 +873,7 @@ function addNewStaff() {
     list.push(name);
     saveJSON(STORAGE_KEYS.STAFF, list);
   }
-  localStorage.setItem('pigfarm_last_staff_v3', name);
+  localStorage.setItem('dafeng_last_staff_v4', name);
   input.value = '';
   renderStaffSelect();
   document.getElementById('staffSelect').value = name;
@@ -1013,11 +1055,24 @@ async function pullFromCloud(silent = false) {
       if (Array.isArray(data.logs) && data.logs.length > 0) {
         saveJSON(STORAGE_KEYS.LOGS, data.logs);
       }
+      if (data.config) {
+        if (Array.isArray(data.config.staff) && data.config.staff.length > 0) {
+          const mergedStaff = Array.from(new Set([...loadJSON(STORAGE_KEYS.STAFF, []), ...data.config.staff]));
+          saveJSON(STORAGE_KEYS.STAFF, mergedStaff);
+          renderStaffSelect();
+        }
+        if (data.config.nThresh && Object.keys(data.config.nThresh).length > 0) {
+          saveJSON(STORAGE_KEYS.N_THRESH, { ...DEFAULT_NURSERY_THRESHOLDS, ...data.config.nThresh });
+        }
+        if (data.config.fThresh && Object.keys(data.config.fThresh).length > 0) {
+          saveJSON(STORAGE_KEYS.F_THRESH, { ...DEFAULT_FINISHER_THRESHOLDS, ...data.config.fThresh });
+        }
+      }
       dot.className = 'sync-dot online';
       renderBarnCards();
       if (!document.getElementById('tab-records').classList.contains('hidden')) renderRecordsTab();
       if (!document.getElementById('tab-board').classList.contains('hidden')) renderEmployeeBoard();
-      if (!silent) showToast('✔ 已從雲端同步並去重最新資料');
+      if (!silent) showToast('✔ 已從雲端同步最新棟舍與紀錄');
     }
   } catch (err) {
     dot.className = 'sync-dot offline';
@@ -1025,7 +1080,6 @@ async function pullFromCloud(silent = false) {
   }
 }
 
-// 一鍵清除手機本地快取並重新從 Google 試算表載入
 async function hardResetCacheAndPull() {
   if (!navigator.onLine) {
     showToast('目前無網路連線，無法重載試算表資料');
@@ -1376,6 +1430,7 @@ function enqueueEvent(evt) {
 }
 
 async function flushSyncQueue(silent = false) {
+  if (isSyncingQueue) return;
   const q = loadJSON(STORAGE_KEYS.QUEUE, []);
   const gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
   const dot = document.getElementById('syncDot');
@@ -1402,11 +1457,13 @@ async function flushSyncQueue(silent = false) {
     return;
   }
 
+  isSyncingQueue = true;
   if (retryBtn) {
     retryBtn.disabled = true;
     retryBtn.textContent = '重傳中...';
   }
 
+  const batchCount = q.length;
   try {
     await fetch(gasUrl, {
       method: 'POST',
@@ -1421,7 +1478,7 @@ async function flushSyncQueue(silent = false) {
       retryBtn.innerHTML = '重傳 (<span id="queueCount">0</span>)';
     }
     dot.className = 'sync-dot online';
-    if (!silent) showToast(`✔ 已成功重傳 ${q.length} 筆資料至雲端`);
+    if (!silent) showToast(`✔ 已成功重傳 ${batchCount} 筆資料至雲端`);
   } catch (err) {
     dot.className = 'sync-dot offline';
     if (retryBtn) {
@@ -1429,6 +1486,8 @@ async function flushSyncQueue(silent = false) {
       retryBtn.innerHTML = `重傳 (<span id="queueCount">${q.length}</span>)`;
     }
     if (!silent) showToast('重傳失敗，請檢查網路狀態');
+  } finally {
+    isSyncingQueue = false;
   }
 }
 
@@ -1762,7 +1821,7 @@ document.addEventListener('change', (e) => {
       document.getElementById('btnCancelStaff').classList.remove('hidden');
       document.getElementById('newStaffInput').focus();
     } else if (t.value) {
-      localStorage.setItem('pigfarm_last_staff_v3', t.value);
+      localStorage.setItem('dafeng_last_staff_v4', t.value);
     }
     return;
   }
