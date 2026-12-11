@@ -30,17 +30,19 @@
   .topbar {
     background: #1e293b;
     color: #fff;
-    padding: 8px 12px;
+    padding: 8px 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 4px;
   }
   .topbar-title {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 800;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    white-space: nowrap;
   }
   .sync-dot {
     width: 8px;
@@ -52,12 +54,12 @@
   }
   .sync-dot.online { background: #10b981; }
   .sync-dot.offline { background: #f59e0b; }
-  .nav-tabs { display: flex; gap: 3px; }
+  .nav-tabs { display: flex; gap: 2px; }
   .nav-btn {
     border: none;
     background: transparent;
     color: #cbd5e1;
-    padding: 5px 8px;
+    padding: 5px 6px;
     border-radius: 6px;
     font-size: 12px;
     font-weight: 700;
@@ -374,6 +376,7 @@
   }
   .prog-fill { height: 100%; border-radius: 999px; }
 
+  /* 單棟彈窗矩陣 */
   .matrix-table {
     width: 100%;
     border-collapse: collapse;
@@ -391,6 +394,52 @@
   }
   .cell-yel { background: #fef08a; font-weight: 800; }
   .cell-red { background: #fecaca; font-weight: 800; color: #991b1b; }
+
+  /* 全場橫向週別矩陣總表（同步自管理後台端） */
+  .full-matrix-wrap {
+    background: #fff;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    overflow-x: auto;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .full-matrix-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 12px;
+  }
+  .full-matrix-table th, .full-matrix-table td {
+    border: 1px solid #94a3b8;
+    padding: 5px 7px;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .full-matrix-table th {
+    background: #e2e8f0;
+    color: #0f172a;
+    font-weight: 800;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .full-matrix-table td.sticky-col, .full-matrix-table th.sticky-col {
+    position: sticky;
+    left: 0;
+    background: #f8fafc;
+    z-index: 3;
+    font-weight: 900;
+    border-right: 2px solid #64748b;
+  }
+  .full-matrix-table th.sticky-col {
+    z-index: 4;
+    background: #cbd5e1;
+  }
+  .cell-latest {
+    background: #fef08a !important;
+    outline: 2px solid #ca8a04;
+    font-weight: 900;
+  }
 
   /* Modal */
   .modal-backdrop {
@@ -456,12 +505,13 @@
 <div class="topbar">
   <div class="topbar-title">
     <span id="syncDot" class="sync-dot"></span>
-    大峯牧場｜每日異動
+    大峯牧場
   </div>
   <div class="nav-tabs">
     <button type="button" class="nav-btn active" data-tab="input">每日登錄</button>
+    <button type="button" class="nav-btn" data-tab="matrix">死汰矩陣</button>
     <button type="button" class="nav-btn" data-tab="records">異動紀錄</button>
-    <button type="button" class="nav-btn" data-tab="board">育成率看板</button>
+    <button type="button" class="nav-btn" data-tab="board">育成看板</button>
   </div>
 </div>
 
@@ -511,7 +561,27 @@
   </div>
 </div>
 
-<!-- 分頁 2：全場死汰與異動紀錄（支援撤銷修改與出售統計） -->
+<!-- 分頁 2：全場每週死汰矩陣總表（同步自管理後台端） -->
+<div id="tab-matrix" class="dash-wrap hidden">
+  <div class="row-flex" style="margin-bottom:8px;">
+    <div class="seg-wrap">
+      <button type="button" class="seg-btn active" id="mtxStageNursery" data-mstage="nursery">保育段 (5~17週)</button>
+      <button type="button" class="seg-btn" id="mtxStageFinisher" data-mstage="finisher">肉豬段 (13~35週)</button>
+    </div>
+    <button type="button" id="btnToggleFullMatrixMode" class="btn-new" style="background:#0f766e;color:#fff;border-color:#0f766e;">顯示：死亡頭數</button>
+  </div>
+
+  <div style="font-size:11px;color:#475569;margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <span>依<strong>生日(早→晚)</strong>排序：</span>
+    <span style="background:#fef08a;padding:1px 5px;border:1px solid #eab308;font-weight:700;">淡黃 >1.5σ</span>
+    <span style="background:#fecaca;padding:1px 5px;border:1px solid #ef4444;font-weight:700;">粉紅 >3.0σ</span>
+    <span style="background:#fef08a;padding:1px 5px;outline:1.5px solid #ca8a04;font-weight:700;">黃框 最新週</span>
+  </div>
+
+  <div class="full-matrix-wrap" id="fullWeeklyMatrixWrap"></div>
+</div>
+
+<!-- 分頁 3：全場死汰與異動紀錄（支援撤銷修改與出售統計） -->
 <div id="tab-records" class="dash-wrap hidden">
   <div class="row-flex" style="margin-bottom:8px;">
     <select id="recFilterStage" style="flex:1;">
@@ -536,7 +606,7 @@
   <div id="recordsCardList"></div>
 </div>
 
-<!-- 分頁 3：員工育成率看板 -->
+<!-- 分頁 4：員工育成率看板 -->
 <div id="tab-board" class="dash-wrap hidden">
   <div class="seg-wrap" style="margin-bottom:10px;">
     <button type="button" class="seg-btn active" id="boardStageNursery" data-bstage="nursery">保育段</button>
@@ -602,7 +672,7 @@
   </div>
 </div>
 
-<!-- Modal 4：每週死汰矩陣 -->
+<!-- Modal 4：單棟每週死汰矩陣 -->
 <div id="modalMatrix" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-title">
@@ -723,6 +793,8 @@ const STORAGE_KEYS = {
 
 let currentStage = 'nursery';
 let boardStage = 'nursery';
+let fullMatrixStage = 'nursery';
+let fullMatrixMode = 'count'; // 'count' = 死亡頭數, 'rate' = 死亡率%
 let dailyInputs = {};
 let zeroConfirmed = {};
 let isSyncingQueue = false;
@@ -973,6 +1045,82 @@ function renderBarnCards() {
   document.getElementById('checkProgressText').textContent = `已確認 ${confirmedCount} / ${enriched.length} 棟`;
 }
 
+// ==========================================
+// 分頁 2：全場每週死汰矩陣總表（同步自管理後台端）
+// ==========================================
+function renderFullWeeklyMatrix() {
+  const wrap = document.getElementById('fullWeeklyMatrixWrap');
+  const barns = getBarns()
+    .filter(b => b.stage === fullMatrixStage && b.status === 'active')
+    .sort((a, b) => {
+      const da = a.birthDate || '9999-12-31';
+      const db = b.birthDate || '9999-12-31';
+      if (da !== db) return da.localeCompare(db);
+      return (a.inDate || '').localeCompare(b.inDate || '');
+    });
+
+  const weeks = fullMatrixStage === 'nursery'
+    ? [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    : Array.from({ length: 23 }, (_, i) => i + 13);
+
+  let thead = `<thead><tr>
+    <th class="sticky-col">棟舍</th>
+    <th>入舍</th>
+    <th>生日</th>
+    <th>總數</th>
+    <th>在養</th>
+    <th>育成率</th>
+    ${weeks.map(w => `<th>${w}周</th>`).join('')}
+  </tr></thead>`;
+
+  let tbody = '<tbody>';
+  barns.forEach(b => {
+    const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+    const alive = calcCurrentAlive(b);
+    const surv = calcSurvivalRate(b);
+    const weekly = b.weekly || {};
+    const wkKeys = Object.keys(weekly).map(Number).filter(n => !isNaN(n));
+    const maxRecordedWk = wkKeys.length > 0 ? Math.max(...wkKeys) : -1;
+
+    let cells = '';
+    weeks.forEach(w => {
+      const val = weekly[String(w)];
+      if (val === undefined || val === null || val === '') {
+        cells += `<td></td>`;
+      } else {
+        const deadNum = Number(val);
+        const ratePct = denom > 0 ? (deadNum / denom) * 100 : 0;
+        const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, w);
+
+        let cls = '';
+        if (w === maxRecordedWk) {
+          cls = 'cell-latest';
+        } else if (ratePct > rPct && deadNum > 0) {
+          cls = 'cell-red';
+        } else if (ratePct > yPct && deadNum > 0) {
+          cls = 'cell-yel';
+        }
+
+        const displayVal = fullMatrixMode === 'count' ? deadNum : `${ratePct.toFixed(2)}%`;
+        cells += `<td class="${cls}">${displayVal}</td>`;
+      }
+    });
+
+    tbody += `<tr>
+      <td class="sticky-col">${b.barn}</td>
+      <td>${(b.inDate || '').slice(5)}</td>
+      <td>${(b.birthDate || '').slice(5)}</td>
+      <td>${denom}</td>
+      <td>${alive}</td>
+      <td><strong>${surv.toFixed(1)}%</strong></td>
+      ${cells}
+    </tr>`;
+  });
+  tbody += '</tbody>';
+  wrap.innerHTML = `<table class="full-matrix-table">${thead}${tbody}</table>`;
+}
+
+// 單棟彈窗矩陣
 function openWeeklyMatrixModal(barnId) {
   const b = getBarns().find(x => x.id === barnId);
   if (!b) return;
@@ -1070,6 +1218,7 @@ async function pullFromCloud(silent = false) {
       }
       dot.className = 'sync-dot online';
       renderBarnCards();
+      if (!document.getElementById('tab-matrix').classList.contains('hidden')) renderFullWeeklyMatrix();
       if (!document.getElementById('tab-records').classList.contains('hidden')) renderRecordsTab();
       if (!document.getElementById('tab-board').classList.contains('hidden')) renderEmployeeBoard();
       if (!silent) showToast('✔ 已從雲端同步最新棟舍與紀錄');
@@ -1500,8 +1649,10 @@ document.addEventListener('click', (e) => {
     target.classList.add('active');
     const tab = target.dataset.tab;
     document.getElementById('tab-input').classList.toggle('hidden', tab !== 'input');
+    document.getElementById('tab-matrix').classList.toggle('hidden', tab !== 'matrix');
     document.getElementById('tab-records').classList.toggle('hidden', tab !== 'records');
     document.getElementById('tab-board').classList.toggle('hidden', tab !== 'board');
+    if (tab === 'matrix') renderFullWeeklyMatrix();
     if (tab === 'records') renderRecordsTab();
     if (tab === 'board') renderEmployeeBoard();
     return;
@@ -1520,6 +1671,21 @@ document.addEventListener('click', (e) => {
     document.getElementById('btnStageNursery').classList.toggle('active', currentStage === 'nursery');
     document.getElementById('btnStageFinisher').classList.toggle('active', currentStage === 'finisher');
     renderBarnCards();
+    return;
+  }
+
+  if (target.dataset.mstage) {
+    fullMatrixStage = target.dataset.mstage;
+    document.getElementById('mtxStageNursery').classList.toggle('active', fullMatrixStage === 'nursery');
+    document.getElementById('mtxStageFinisher').classList.toggle('active', fullMatrixStage === 'finisher');
+    renderFullWeeklyMatrix();
+    return;
+  }
+
+  if (target.id === 'btnToggleFullMatrixMode') {
+    fullMatrixMode = fullMatrixMode === 'count' ? 'rate' : 'count';
+    target.textContent = fullMatrixMode === 'count' ? '顯示：死亡頭數' : '顯示：死亡率 %';
+    renderFullWeeklyMatrix();
     return;
   }
 
