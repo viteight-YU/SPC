@@ -325,14 +325,15 @@
 
   .card-foot {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
     margin-top: 7px;
     padding-top: 7px;
     border-top: 1px solid rgba(0,0,0,0.06);
   }
   .mini-btn {
     height: 30px;
+    padding: 0 2px;
     border-radius: 6px;
     border: 1px solid #cbd5e1;
     background: rgba(255,255,255,0.85);
@@ -532,7 +533,7 @@
   }
   .wk-edit-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     gap: 6px;
     margin-top: 6px;
     margin-bottom: 12px;
@@ -663,6 +664,7 @@
     <select id="recFilterType" style="flex:1;">
       <option value="ALL">全部類型</option>
       <option value="每日死汰">每日死汰</option>
+      <option value="安樂死">安樂死</option>
       <option value="出售">出售紀錄</option>
       <option value="入肉">保育入肉</option>
       <option value="移棟">移棟分散</option>
@@ -1221,9 +1223,10 @@ function renderBarnCards() {
         </div>
         <div class="card-foot">
           <button type="button" class="mini-btn ${zeroConfirmed[b.id] ? 'zero-done' : ''}" data-action="zero-ok" data-id="${b.id}">0死</button>
+          <button type="button" class="mini-btn" style="color:#b45309;border-color:#fde68a;background:#fffbeb;" data-action="euth-pig" data-id="${b.id}">安樂</button>
           ${midBtn}
           <button type="button" class="mini-btn" data-action="move-grade" data-id="${b.id}">移棟</button>
-          <button type="button" class="mini-btn clear" data-action="open-clear" data-id="${b.id}">盤點結清</button>
+          <button type="button" class="mini-btn clear" data-action="open-clear" data-id="${b.id}">結清</button>
         </div>
       </div>
     `;
@@ -1473,7 +1476,7 @@ function renderRecordsTab() {
   `;
 
   let html = '';
-  const undoableTypes = ['每日死汰', '出售', '入肉', '移棟', '盤點結清', '結清空舍', '新入舍'];
+  const undoableTypes = ['每日死汰', '安樂死', '出售', '入肉', '移棟', '盤點結清', '結清空舍', '新入舍'];
   filtered.forEach(({ ev, origIdx }) => {
     const isRed = String(ev.alertLevel||'').includes('紅燈');
     const isYel = String(ev.alertLevel||'').includes('黃燈');
@@ -1543,6 +1546,9 @@ function undoLogEntry(logIdx) {
     if (src.weekly && ev.ageWk !== undefined) {
       src.weekly[String(ev.ageWk)] = Math.max(0, (Number(src.weekly[String(ev.ageWk)]) || 0) - d);
     }
+  } else if (ev.type === '安樂死') {
+    const d = Number(ev.deltaDead || 0);
+    src.euth = Math.max(0, (Number(src.euth) || 0) - d);
   } else if (ev.type === '出售') {
     const m = Number(ev.moveCount || 0);
     src.outHead = Math.max(0, (Number(src.outHead) || 0) - m);
@@ -1597,7 +1603,7 @@ function undoLogEntry(logIdx) {
     stage: ev.stage,
     barn: ev.barn,
     type: '撤銷修正(' + ev.type + ')',
-    deltaDead: ev.type === '每日死汰' ? -Number(ev.deltaDead || 0) : 0,
+    deltaDead: (ev.type === '每日死汰' || ev.type === '安樂死') ? -Number(ev.deltaDead || 0) : 0,
     moveCount: ev.moveCount ? -Number(ev.moveCount) : 0,
     targetBarn: ev.targetBarn || '',
     remainAlive: calcCurrentAlive(src)
@@ -1733,6 +1739,13 @@ function openMoveModal(type, barnId) {
       <div class="balance-box"><span>目前在養：</span><span>${curAlive} 頭</span></div>
       <div class="form-group"><label>出售頭數</label><input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入頭數"></div>
       <button type="button" class="submit-btn" style="width:100%;" data-action="confirm-move" data-mtype="sell" data-id="${src.id}">確認出售</button>
+    `;
+  } else if (type === 'euth-pig') {
+    titleEl.textContent = `${src.barn} 安樂死登錄`;
+    bodyEl.innerHTML = `
+      <div class="balance-box"><span>目前在養：</span><span>${curAlive} 頭（累計安樂死 ${Number(src.euth)||0} 頭）</span></div>
+      <div class="form-group"><label>本次安樂死頭數</label><input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入頭數"></div>
+      <button type="button" class="submit-btn" style="width:100%;background:#b45309;" data-action="confirm-move" data-mtype="euth" data-id="${src.id}">確認登錄安樂死</button>
     `;
   }
   document.getElementById('modalMove').classList.add('open');
@@ -2204,7 +2217,7 @@ document.addEventListener('click', (e) => {
     const reportDate = document.getElementById('reportDate').value;
     const b = getBarns().find(x => x.id === id);
     if (b) promptAutoCloseZeroBarns([{ id: b.id, barn: b.barn }], reportDate, staff);
-  } else if (action === 'move-grade' || action === 'move-finisher' || action === 'sell-pig') {
+  } else if (action === 'move-grade' || action === 'move-finisher' || action === 'sell-pig' || action === 'euth-pig') {
     openMoveModal(action, id);
   } else if (action === 'open-clear') {
     openClearModal(id);
@@ -2316,6 +2329,24 @@ document.addEventListener('click', (e) => {
         moveCount: cnt, targetBarn: '出售', remainAlive: remainNow
       });
       showToast(`已登錄出售 ${cnt} 頭`);
+      setBarns(barns);
+      document.getElementById('modalMove').classList.remove('open');
+      renderBarnCards();
+      if (remainNow === 0) {
+        setTimeout(() => promptAutoCloseZeroBarns([{ id: src.id, barn: src.barn }], reportDate, staff), 200);
+      }
+    } else if (mtype === 'euth') {
+      src.euth = (Number(src.euth) || 0) + cnt;
+      const remainNow = calcCurrentAlive(src);
+      const ageWk = src.manualAge ? Number(src.manualAge) : calcAgeWeek(src.birthDate, reportDate, src.stage);
+      enqueueEvent({
+        ts: new Date().toISOString(), date: reportDate, staff,
+        stage: src.stage === 'nursery' ? '保育段' : '肉豬段',
+        barn: src.barn, ageWk, type: '安樂死', deltaDead: cnt,
+        moveCount: 0, targetBarn: '安樂死', remainAlive: remainNow,
+        survRate: calcSurvivalRate(src).toFixed(2) + '%'
+      });
+      showToast(`已登錄安樂死 ${cnt} 頭`);
       setBarns(barns);
       document.getElementById('modalMove').classList.remove('open');
       renderBarnCards();
