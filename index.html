@@ -395,7 +395,7 @@
   .cell-yel { background: #fef08a; font-weight: 800; }
   .cell-red { background: #fecaca; font-weight: 800; color: #991b1b; }
 
-  /* 全場橫向週別矩陣總表（同步自管理後台端） */
+  /* 全場橫向週別矩陣總表 */
   .full-matrix-wrap {
     background: #fff;
     border-radius: 10px;
@@ -561,7 +561,7 @@
   </div>
 </div>
 
-<!-- 分頁 2：全場每週死汰矩陣總表（同步自管理後台端） -->
+<!-- 分頁 2：全場每週死汰矩陣總表 -->
 <div id="tab-matrix" class="dash-wrap hidden">
   <div class="row-flex" style="margin-bottom:8px;">
     <div class="seg-wrap">
@@ -581,7 +581,7 @@
   <div class="full-matrix-wrap" id="fullWeeklyMatrixWrap"></div>
 </div>
 
-<!-- 分頁 3：全場死汰與異動紀錄（支援撤銷修改與出售統計） -->
+<!-- 分頁 3：全場死汰與異動紀錄 -->
 <div id="tab-records" class="dash-wrap hidden">
   <div class="row-flex" style="margin-bottom:8px;">
     <select id="recFilterStage" style="flex:1;">
@@ -638,11 +638,11 @@
   </div>
 </div>
 
-<!-- Modal 3：新入舍 -->
+<!-- Modal 3：新入舍（支援直接點選已出清空舍） -->
 <div id="modalNewBatch" class="modal-backdrop">
   <div class="modal-sheet">
     <div class="modal-title">
-      <span>新入舍登錄</span>
+      <span>新入舍登錄（空舍進豬）</span>
       <button type="button" class="btn-sm btn-light" data-close-modal="modalNewBatch">✕</button>
     </div>
     <div class="form-group">
@@ -653,8 +653,12 @@
       </select>
     </div>
     <div class="form-group">
-      <label>棟舍編號</label>
-      <input type="text" id="nbBarn" placeholder="例如：7-2B 或 25棟">
+      <label>選擇空舍棟號（含已出清棟舍）</label>
+      <select id="nbBarnSelect"></select>
+    </div>
+    <div class="form-group hidden" id="nbCustomBarnWrap">
+      <label>手動輸入新棟舍編號</label>
+      <input type="text" id="nbBarn" placeholder="例如：7-2B 或 29棟">
     </div>
     <div class="form-group">
       <label>入舍頭數（分散空舍可填 0）</label>
@@ -668,7 +672,7 @@
       <label>出生日期</label>
       <input type="date" id="nbBirthDate">
     </div>
-    <button type="button" id="btnConfirmNewBatch" class="submit-btn" style="width:100%;">確認建立</button>
+    <button type="button" id="btnConfirmNewBatch" class="submit-btn" style="width:100%;">確認建立入舍</button>
   </div>
 </div>
 
@@ -794,7 +798,7 @@ const STORAGE_KEYS = {
 let currentStage = 'nursery';
 let boardStage = 'nursery';
 let fullMatrixStage = 'nursery';
-let fullMatrixMode = 'count'; // 'count' = 死亡頭數, 'rate' = 死亡率%
+let fullMatrixMode = 'count';
 let dailyInputs = {};
 let zeroConfirmed = {};
 let isSyncingQueue = false;
@@ -888,12 +892,35 @@ function getWeekDeadBase(b, ageWk) {
   return 0;
 }
 
+// 取得所有可用空舍（含預設棟號中未在養者 + 剛出清歸零者）
 function getAvailableEmptyBarns(stage, allBarns) {
   const activeNames = new Set(allBarns.filter(b => b.stage === stage && b.status === 'active').map(b => b.barn.trim()));
   const presetNames = stage === 'nursery' ? Object.keys(DEFAULT_NURSERY_THRESHOLDS) : Object.keys(DEFAULT_FINISHER_THRESHOLDS);
   const clearedNames = allBarns.filter(b => b.stage === stage && b.status === 'cleared').map(b => b.barn.trim());
-  const candidates = Array.from(new Set([...presetNames, ...clearedNames]));
-  return candidates.filter(name => !activeNames.has(name)).sort((a, b) => a.localeCompare(b, 'zh-Hant', { numeric: true }));
+  const candidates = Array.from(new Set([...clearedNames, ...presetNames]));
+  return candidates
+    .filter(name => !activeNames.has(name))
+    .map(name => ({
+      name,
+      wasCleared: clearedNames.includes(name)
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }));
+}
+
+// 動態填充「＋新入舍」的空舍下拉選單
+function populateNewBatchEmptySelect() {
+  const stg = document.getElementById('nbStage').value;
+  const sel = document.getElementById('nbBarnSelect');
+  const customWrap = document.getElementById('nbCustomBarnWrap');
+  const emptyList = getAvailableEmptyBarns(stg, getBarns());
+
+  let opts = emptyList.map(item =>
+    `<option value="${item.name}">${item.name}${item.wasCleared ? '（已出清空舍）' : '（空舍）'}</option>`
+  ).join('');
+  opts += `<option value="__CUSTOM__">＋ 手動輸入其他新棟舍編號...</option>`;
+
+  sel.innerHTML = opts;
+  customWrap.classList.toggle('hidden', sel.value !== '__CUSTOM__');
 }
 
 function showToast(msg) {
@@ -1045,9 +1072,6 @@ function renderBarnCards() {
   document.getElementById('checkProgressText').textContent = `已確認 ${confirmedCount} / ${enriched.length} 棟`;
 }
 
-// ==========================================
-// 分頁 2：全場每週死汰矩陣總表（同步自管理後台端）
-// ==========================================
 function renderFullWeeklyMatrix() {
   const wrap = document.getElementById('fullWeeklyMatrixWrap');
   const barns = getBarns()
@@ -1120,7 +1144,6 @@ function renderFullWeeklyMatrix() {
   wrap.innerHTML = `<table class="full-matrix-table">${thead}${tbody}</table>`;
 }
 
-// 單棟彈窗矩陣
 function openWeeklyMatrixModal(barnId) {
   const b = getBarns().find(x => x.id === barnId);
   if (!b) return;
@@ -1198,7 +1221,14 @@ async function pullFromCloud(silent = false) {
     const data = await res.json();
     if (data.status === 'ok') {
       if (Array.isArray(data.barns) && data.barns.length > 0) {
-        setBarns(data.barns);
+        // 保留本地已出清（cleared）但雲端尚未更新的狀態，避免出清棟舍復活
+        const localClearedIds = new Set(
+          getBarns().filter(b => b.status === 'cleared').map(b => b.id)
+        );
+        const mergedBarns = data.barns.map(cb =>
+          localClearedIds.has(cb.id) ? { ...cb, status: 'cleared' } : cb
+        );
+        setBarns(mergedBarns);
       }
       if (Array.isArray(data.logs) && data.logs.length > 0) {
         saveJSON(STORAGE_KEYS.LOGS, data.logs);
@@ -1448,7 +1478,7 @@ function openMoveModal(type, barnId) {
     const emptyBarns = getAvailableEmptyBarns(src.stage, barns);
 
     const activeOpts = sameStageBarns.map(x => `<option value="ACTIVE:${x.id}">${x.barn} (在養 ${calcCurrentAlive(x)} 頭)</option>`).join('');
-    const emptyOpts = emptyBarns.map(name => `<option value="EMPTY:${name}">${name} (空舍新入)</option>`).join('');
+    const emptyOpts = emptyBarns.map(item => `<option value="EMPTY:${item.name}">${item.name} (${item.wasCleared ? '已出清空舍' : '空舍新入'})</option>`).join('');
 
     titleEl.textContent = `${src.barn} 移棟 / 分散`;
     bodyEl.innerHTML = `
@@ -1471,7 +1501,7 @@ function openMoveModal(type, barnId) {
     const emptyFins = getAvailableEmptyBarns('finisher', barns);
 
     const activeOpts = finBarns.map(x => `<option value="ACTIVE:${x.id}">${x.barn} (在養 ${calcCurrentAlive(x)} 頭)</option>`).join('');
-    const emptyOpts = emptyFins.map(name => `<option value="EMPTY:${name}">${name} (空舍新入)</option>`).join('');
+    const emptyOpts = emptyFins.map(item => `<option value="EMPTY:${item.name}">${item.name} (${item.wasCleared ? '已出清空舍' : '空舍新入'})</option>`).join('');
 
     titleEl.textContent = `${src.barn} 入肉豬`;
     bodyEl.innerHTML = `
@@ -1508,10 +1538,23 @@ function openClearModal(barnId) {
   }
   const rem = calcCurrentAlive(src);
 
-  const sameStageBarns = barns.filter(x => x.stage === src.stage && x.status === 'active' && x.id !== src.id);
-  const gradeOpts = sameStageBarns.map(x => `<option value="${x.id}">${x.barn}</option>`).join('');
-  const finBarns = barns.filter(x => x.stage === 'finisher' && x.status === 'active');
-  const finOpts = finBarns.map(x => `<option value="${x.id}">${x.barn}</option>`).join('');
+  const sameStageBarns = barns
+    .filter(x => x.stage === src.stage && x.status === 'active' && x.id !== src.id)
+    .sort((a, b) => a.barn.localeCompare(b.barn, 'zh-Hant', { numeric: true }));
+  const emptySameBarns = getAvailableEmptyBarns(src.stage, barns);
+  const gradeOpts = [
+    ...sameStageBarns.map(x => `<option value="ACTIVE:${x.id}">${x.barn} (在養)</option>`),
+    ...emptySameBarns.map(item => `<option value="EMPTY:${item.name}">${item.name} (空舍)</option>`)
+  ].join('');
+
+  const finBarns = barns
+    .filter(x => x.stage === 'finisher' && x.status === 'active')
+    .sort((a, b) => a.barn.localeCompare(b.barn, 'zh-Hant', { numeric: true }));
+  const emptyFins = getAvailableEmptyBarns('finisher', barns);
+  const finOpts = [
+    ...finBarns.map(x => `<option value="ACTIVE:${x.id}">${x.barn} (在養)</option>`),
+    ...emptyFins.map(item => `<option value="EMPTY:${item.name}">${item.name} (肉豬空舍)</option>`)
+  ].join('');
 
   document.getElementById('clearModalTitle').textContent = `${src.barn} 出清結算`;
   const mainOutLabel = src.stage === 'nursery' ? '入肉頭數' : '出售頭數';
@@ -1526,7 +1569,7 @@ function openClearModal(barnId) {
     </div>
     <div class="form-group">
       <label>${mainOutLabel}</label>
-      <input type="number" id="clrMainOut" min="0" value="0" oninput="updateClearBalance(${rem})">
+      <input type="number" id="clrMainOut" min="0" value="${rem}" oninput="updateClearBalance(${rem})">
     </div>
     ${mainTargetHtml}
     <div class="row-flex">
@@ -1537,8 +1580,8 @@ function openClearModal(barnId) {
       <div class="form-group" style="flex:1;"><label>安樂死</label><input type="number" id="clrEuth" min="0" value="0" oninput="updateClearBalance(${rem})"></div>
       <div class="form-group" style="flex:1;"><label>遺失</label><input type="number" id="clrLost" min="0" value="0" oninput="updateClearBalance(${rem})"></div>
     </div>
-    <button type="button" id="btnConfirmClear" class="submit-btn" style="width:100%;background:#94a3b8;" disabled data-action="confirm-clear" data-id="${src.id}">
-      請先分配完剩餘頭數
+    <button type="button" id="btnConfirmClear" class="submit-btn" style="width:100%;background:#be123c;" data-action="confirm-clear" data-id="${src.id}">
+      確認出清歸零（轉為空舍）
     </button>
   `;
   updateClearBalance(rem);
@@ -1559,7 +1602,7 @@ window.updateClearBalance = function(rem) {
     el.style.color = '#16a34a';
     btn.disabled = false;
     btn.style.background = '#be123c';
-    btn.textContent = '確認出清歸零';
+    btn.textContent = '確認出清歸零（轉為空舍）';
   } else {
     el.style.color = '#dc2626';
     btn.disabled = true;
@@ -1712,6 +1755,10 @@ document.addEventListener('click', (e) => {
   if (target.id === 'btnOpenNewBatch') {
     document.getElementById('nbStage').value = currentStage;
     document.getElementById('nbInDate').value = document.getElementById('reportDate').value;
+    document.getElementById('nbBirthDate').value = '';
+    document.getElementById('nbHead').value = '';
+    document.getElementById('nbBarn').value = '';
+    populateNewBatchEmptySelect();
     document.getElementById('modalNewBatch').classList.add('open');
     return;
   }
@@ -1720,16 +1767,17 @@ document.addEventListener('click', (e) => {
     const staff = document.getElementById('staffSelect').value;
     if (!staff || staff === '__ADD_NEW__') { showToast('請先新增填報人'); return; }
     const stg = document.getElementById('nbStage').value;
-    const barnName = document.getElementById('nbBarn').value.trim();
+    const selVal = document.getElementById('nbBarnSelect').value;
+    const barnName = (selVal === '__CUSTOM__' ? document.getElementById('nbBarn').value : selVal).trim();
     const headRaw = document.getElementById('nbHead').value;
     const head = Number(headRaw || 0);
     const inD = document.getElementById('nbInDate').value;
     const bD = document.getElementById('nbBirthDate').value || inD;
-    if (!barnName || headRaw === '' || head < 0) { showToast('請填寫棟舍與頭數'); return; }
+    if (!barnName || headRaw === '' || head < 0) { showToast('請選擇空舍與填寫頭數'); return; }
 
     const barns = getBarns();
     if (barns.some(b => b.stage === stg && b.status === 'active' && b.barn.trim() === barnName)) {
-      showToast(`「${barnName}」已在在養清單中，請直接從該棟操作移棟`);
+      showToast(`「${barnName}」目前仍在養中，請先出清後再進豬`);
       return;
     }
 
@@ -1744,10 +1792,8 @@ document.addEventListener('click', (e) => {
       barn: barnName, type: '新入舍', deltaDead: 0, moveCount: head, targetBarn: barnName, remainAlive: head
     });
     document.getElementById('modalNewBatch').classList.remove('open');
-    document.getElementById('nbBarn').value = '';
-    document.getElementById('nbHead').value = '';
     renderBarnCards();
-    showToast(`已建立：${barnName}`);
+    showToast(`已建立新入舍：${barnName} (${head}頭)`);
     return;
   }
 
@@ -1940,11 +1986,21 @@ document.addEventListener('click', (e) => {
     if (m > 0) {
       src.outHead = (Number(src.outHead) || 0) + m;
       if (src.stage === 'nursery') {
-        const finId = document.getElementById('clrFinTarget')?.value;
-        const finBarn = barns.find(x => x.id === finId);
-        if (finBarn) {
-          finBarn.initHead = (Number(finBarn.initHead) || 0) + m;
-          targetDesc.push(`入肉${finBarn.barn}:${m}`);
+        const finVal = document.getElementById('clrFinTarget')?.value || '';
+        if (finVal.startsWith('ACTIVE:')) {
+          const finBarn = barns.find(x => x.id === finVal.replace('ACTIVE:', ''));
+          if (finBarn) {
+            finBarn.initHead = (Number(finBarn.initHead) || 0) + m;
+            targetDesc.push(`入肉${finBarn.barn}:${m}`);
+          }
+        } else if (finVal.startsWith('EMPTY:')) {
+          const finName = finVal.replace('EMPTY:', '');
+          barns.unshift({
+            id: genUniqueId('F_', finName),
+            stage: 'finisher', barn: finName, inDate: reportDate, birthDate: src.birthDate,
+            initHead: m, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, weekly: {}, status: 'active'
+          });
+          targetDesc.push(`入肉空舍${finName}:${m}`);
         }
       } else {
         targetDesc.push(`出售:${m}`);
@@ -1952,30 +2008,42 @@ document.addEventListener('click', (e) => {
     }
     if (g > 0) {
       src.outHead = (Number(src.outHead) || 0) + g;
-      const gId = document.getElementById('clrGradeTarget')?.value;
-      const gBarn = barns.find(x => x.id === gId);
-      if (gBarn) {
-        gBarn.gradeIn = (Number(gBarn.gradeIn) || 0) + g;
-        targetDesc.push(`移棟${gBarn.barn}:${g}`);
+      const gVal = document.getElementById('clrGradeTarget')?.value || '';
+      if (gVal.startsWith('ACTIVE:')) {
+        const gBarn = barns.find(x => x.id === gVal.replace('ACTIVE:', ''));
+        if (gBarn) {
+          gBarn.gradeIn = (Number(gBarn.gradeIn) || 0) + g;
+          targetDesc.push(`移棟${gBarn.barn}:${g}`);
+        }
+      } else if (gVal.startsWith('EMPTY:')) {
+        const gName = gVal.replace('EMPTY:', '');
+        barns.unshift({
+          id: genUniqueId(src.stage === 'nursery' ? 'N_' : 'F_', gName),
+          stage: src.stage, barn: gName, inDate: reportDate, birthDate: src.birthDate,
+          initHead: g, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, weekly: {}, status: 'active'
+        });
+        targetDesc.push(`移入空舍${gName}:${g}`);
       }
     }
     if (e > 0) { src.euth = (Number(src.euth) || 0) + e; targetDesc.push(`安樂死:${e}`); }
     if (l > 0) { src.lost = (Number(src.lost) || 0) + l; targetDesc.push(`遺失:${l}`); }
     src.status = 'cleared';
     src.clearDate = reportDate;
+    delete dailyInputs[src.id];
+    delete zeroConfirmed[src.id];
 
     enqueueEvent({
       ts: new Date().toISOString(), date: reportDate, staff,
       stage: src.stage === 'nursery' ? '保育段' : '肉豬段',
       barn: src.barn, type: '出清', deltaDead: e,
-      moveCount: rem, targetBarn: targetDesc.join(' / '), remainAlive: 0,
+      moveCount: rem, targetBarn: targetDesc.join(' / ') || '歸零空舍', remainAlive: 0,
       survRate: calcSurvivalRate(src).toFixed(2) + '%'
     });
 
     setBarns(barns);
     document.getElementById('modalClear').classList.remove('open');
     renderBarnCards();
-    showToast(`${src.barn} 已出清歸零`);
+    showToast(`${src.barn} 已結清成為空舍，可點「＋新入舍」進豬`);
   }
 });
 
@@ -1989,6 +2057,11 @@ document.addEventListener('change', (e) => {
     } else if (t.value) {
       localStorage.setItem('dafeng_last_staff_v4', t.value);
     }
+    return;
+  }
+  if (t.id === 'nbStage') { populateNewBatchEmptySelect(); return; }
+  if (t.id === 'nbBarnSelect') {
+    document.getElementById('nbCustomBarnWrap').classList.toggle('hidden', t.value !== '__CUSTOM__');
     return;
   }
   if (t.id === 'reportDate' || t.id === 'barnSortSelect') { renderBarnCards(); return; }
