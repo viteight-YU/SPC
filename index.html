@@ -267,6 +267,16 @@
     font-weight: 700;
     cursor: pointer;
   }
+  .weak-badge {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid #d8b4fe;
+    background: #f3e8ff;
+    color: #6b21a8;
+    font-weight: 800;
+    white-space: nowrap;
+  }
   .eng-edit-chip {
     font-size: 11px;
     padding: 1px 6px;
@@ -734,9 +744,15 @@
       <label>手動輸入新棟舍編號</label>
       <input type="text" id="nbBarn" placeholder="例如：7-2B 或 29棟">
     </div>
-    <div class="form-group">
-      <label>入舍頭數（分散空舍可填 0）</label>
-      <input type="number" id="nbHead" min="0" placeholder="輸入頭數">
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;">
+        <label>入舍總頭數（分散空舍可填 0）</label>
+        <input type="number" id="nbHead" min="0" placeholder="輸入總頭數">
+      </div>
+      <div class="form-group" style="flex:1;">
+        <label>其中病弱豬頭數</label>
+        <input type="number" id="nbWeakHead" min="0" value="0" placeholder="選填，預設 0">
+      </div>
     </div>
     <div class="form-group">
       <label>入舍日期</label>
@@ -1209,6 +1225,7 @@ function renderBarnCards() {
             <div class="barn-title-row">
               <span class="barn-name">${b.barn}</span>
               <span style="font-size:12px;color:#64748b;">${ageWk}週</span>
+              ${Number(b.weakHead) > 0 ? `<span class="weak-badge">入舍病弱 ${Number(b.weakHead)}頭</span>` : ''}
               <button type="button" class="matrix-chip" data-action="open-matrix" data-id="${b.id}">📊 週死汰</button>
               ${engChip}
               ${zeroCloseChip}
@@ -1260,6 +1277,7 @@ function renderFullWeeklyMatrix() {
     <th>入舍</th>
     <th>生日</th>
     <th>總數</th>
+    <th>病弱</th>
     <th>在養</th>
     <th>育成率</th>
     ${weeks.map(w => `<th>${w}周</th>`).join('')}
@@ -1303,6 +1321,7 @@ function renderFullWeeklyMatrix() {
       <td>${(b.inDate || '').slice(5)}</td>
       <td>${(b.birthDate || '').slice(5)}</td>
       <td>${denom}</td>
+      <td style="color:#6b21a8;font-weight:700;">${Number(b.weakHead) > 0 ? Number(b.weakHead) : '-'}</td>
       <td>${alive}</td>
       <td><strong>${surv.toFixed(1)}%</strong></td>
       ${cells}
@@ -1350,7 +1369,7 @@ function openWeeklyMatrixModal(barnId) {
   document.getElementById('matrixModalTitle').textContent = `${b.barn} 每週死汰矩陣`;
   document.getElementById('matrixModalBody').innerHTML = `
     <div class="balance-box">
-      <span>入舍＋轉入：${denom} 頭</span>
+      <span>入舍＋轉入：${denom} 頭${Number(b.weakHead) > 0 ? `（含入舍病弱 ${Number(b.weakHead)} 頭）` : ''}</span>
       <span>累計死亡：${sumDead} 頭（育成率 ${calcSurvivalRate(b).toFixed(1)}%）</span>
     </div>
     <table class="matrix-table">
@@ -1837,6 +1856,10 @@ function openEngineerEditModal(barnId) {
       <div class="form-group" style="flex:1;"><label>總入舍頭數</label><input type="number" id="engInit" min="0" value="${b.initHead || 0}" oninput="updateEngPreview()"></div>
       <div class="form-group" style="flex:1;"><label>留級移入頭數</label><input type="number" id="engGrade" min="0" value="${b.gradeIn || 0}" oninput="updateEngPreview()"></div>
     </div>
+    <div class="form-group">
+      <label>入舍病弱豬頭數（記錄用，不重複扣減總在養）</label>
+      <input type="number" id="engWeak" min="0" value="${b.weakHead || 0}">
+    </div>
     <div class="row-flex">
       <div class="form-group" style="flex:1;"><label>累計死亡頭數</label><input type="number" id="engDead" min="0" value="${b.dead || 0}" oninput="updateEngPreview()"></div>
       <div class="form-group" style="flex:1;"><label>安樂死頭數</label><input type="number" id="engEuth" min="0" value="${b.euth || 0}" oninput="updateEngPreview()"></div>
@@ -2082,6 +2105,7 @@ document.addEventListener('click', (e) => {
     document.getElementById('nbInDate').value = document.getElementById('reportDate').value;
     document.getElementById('nbBirthDate').value = '';
     document.getElementById('nbHead').value = '';
+    document.getElementById('nbWeakHead').value = '0';
     document.getElementById('nbBarn').value = '';
     populateNewBatchEmptySelect();
     document.getElementById('modalNewBatch').classList.add('open');
@@ -2096,9 +2120,11 @@ document.addEventListener('click', (e) => {
     const barnName = (selVal === '__CUSTOM__' ? document.getElementById('nbBarn').value : selVal).trim();
     const headRaw = document.getElementById('nbHead').value;
     const head = Number(headRaw || 0);
+    const weakHead = Math.max(0, Math.floor(Number(document.getElementById('nbWeakHead')?.value || 0)));
     const inD = document.getElementById('nbInDate').value;
     const bD = document.getElementById('nbBirthDate').value || inD;
     if (!barnName || headRaw === '' || head < 0) { showToast('請選擇空舍與填寫頭數'); return; }
+    if (weakHead > head) { showToast('病弱豬頭數不可大於入舍總頭數'); return; }
 
     const barns = getBarns();
     if (barns.some(b => b.stage === stg && b.status === 'active' && b.barn.trim() === barnName)) {
@@ -2109,16 +2135,18 @@ document.addEventListener('click', (e) => {
     const newId = genUniqueId(stg === 'nursery' ? 'N_' : 'F_', barnName);
     barns.unshift({
       id: newId, stage: stg, barn: barnName, inDate: inD, birthDate: bD,
-      initHead: head, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, weekly: {}, status: 'active'
+      initHead: head, weakHead: weakHead, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, weekly: {}, status: 'active'
     });
     setBarns(barns);
+    const targetDesc = weakHead > 0 ? `${barnName} (含病弱${weakHead}頭)` : barnName;
     enqueueEvent({
       ts: new Date().toISOString(), date: inD, staff, stage: stg === 'nursery' ? '保育段' : '肉豬段',
-      barn: barnName, type: '新入舍', deltaDead: 0, moveCount: head, targetBarn: barnName, remainAlive: head
+      barn: barnName, type: '新入舍', deltaDead: 0, moveCount: head, targetBarn: targetDesc, remainAlive: head,
+      weakHead: weakHead
     });
     document.getElementById('modalNewBatch').classList.remove('open');
     renderBarnCards();
-    showToast(`已建立新入舍：${barnName} (${head}頭)`);
+    showToast(`已建立新入舍：${barnName} (${head}頭${weakHead > 0 ? '，病弱' + weakHead + '頭' : ''})`);
     return;
   }
 
@@ -2399,6 +2427,7 @@ document.addEventListener('click', (e) => {
     b.birthDate = document.getElementById('engBirthDate').value || b.birthDate;
     b.initHead = Number(document.getElementById('engInit').value || 0);
     b.gradeIn = Number(document.getElementById('engGrade').value || 0);
+    b.weakHead = Math.max(0, Math.floor(Number(document.getElementById('engWeak')?.value || 0)));
     b.euth = Number(document.getElementById('engEuth').value || 0);
     b.lost = Number(document.getElementById('engLost').value || 0);
     b.outHead = Number(document.getElementById('engOut').value || 0);
