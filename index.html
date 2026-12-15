@@ -2,224 +2,474 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>大峯牧場｜豬場戰情儀表板（管理者端）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>大峯牧場｜保育肉豬每日異動紀錄</title>
 <style>
   :root {
-    --bg: #f1f5f9;
+    --bg: #f8fafc;
     --card: #ffffff;
     --text: #0f172a;
     --muted: #64748b;
-    --border: #cbd5e1;
-    --teal: #0f766e;
-    --amber: #b45309;
+    --border: #e2e8f0;
+    --primary: #0f766e;
     --yellow-bg: #fef08a;
+    --yellow-border: #eab308;
     --red-bg: #fecaca;
+    --red-border: #ef4444;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
     background: var(--bg);
     color: var(--text);
+    padding-bottom: calc(74px + env(safe-area-inset-bottom));
     width: 100%;
     overflow-x: hidden;
   }
   .topbar {
-    background: #0f172a;
+    background: #1e293b;
     color: #fff;
-    padding: 10px 14px;
+    padding: 8px 10px;
     display: flex;
-    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .topbar-title {
+    font-size: 13px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  .sync-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #94a3b8;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .sync-dot.online { background: #10b981; }
+  .sync-dot.offline { background: #f59e0b; }
+  .nav-tabs { display: flex; gap: 2px; }
+  .nav-btn {
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    padding: 5px 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .nav-btn.active {
+    background: #fff;
+    color: #0f172a;
+  }
+
+  /* 工程校正模式提示列 */
+  .eng-banner {
+    background: #ea580c;
+    color: #fff;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .eng-banner button {
+    border: none;
+    background: #fff;
+    color: #9a3412;
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .control-bar {
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .row-flex { display: flex; align-items: center; gap: 5px; width: 100%; }
+  .seg-wrap {
+    display: flex;
+    flex: 1;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 8px;
+    min-width: 0;
+  }
+  .seg-btn {
+    flex: 1;
+    border: none;
+    background: transparent;
+    padding: 6px 0;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #64748b;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .seg-btn.active {
+    background: #fff;
+    color: #0f172a;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  }
+  .btn-new {
+    height: 36px;
+    padding: 0 8px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0f172a;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-reset-cache {
+    border-color: #fecdd3;
+    background: #fff1f2;
+    color: #be123c;
+  }
+  select, input[type="date"], input[type="text"], input[type="number"], input[type="password"] {
+    height: 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 0 8px;
+    font-size: 14px;
+    background: #fff;
+    color: var(--text);
+  }
+  .new-staff-bar {
+    display: flex;
+    gap: 6px;
+    background: #f1f5f9;
+    padding: 6px;
+    border-radius: 8px;
+  }
+  .new-staff-bar input { flex: 1; }
+  .btn-sm {
+    height: 36px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .btn-dark { background: #0f172a; color: #fff; }
+  .btn-light { background: #e2e8f0; color: #334155; }
+
+  .sub-strip {
+    padding: 6px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    background: #f1f5f9;
+    border-bottom: 1px solid var(--border);
+  }
+  .sort-select {
+    height: 28px;
+    font-size: 12px;
+    padding: 0 6px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    font-weight: 700;
+    color: #334155;
+  }
+  .btn-link {
+    border: none;
+    background: none;
+    color: #0f766e;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 2px 4px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .barn-list {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .barn-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    transition: background 0.15s;
+  }
+  .barn-card.warn-yellow {
+    background: var(--yellow-bg) !important;
+    border-color: var(--yellow-border) !important;
+  }
+  .barn-card.warn-red {
+    background: var(--red-bg) !important;
+    border-color: var(--red-border) !important;
+  }
+
+  .card-main {
+    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
   }
-  .topbar-title {
-    font-size: 16px;
-    font-weight: 900;
-  }
-  .nav-tabs {
+  .barn-meta {
     display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .barn-title-row {
+    display: flex;
+    align-items: center;
     gap: 5px;
     flex-wrap: wrap;
   }
-  .nav-btn {
-    border: none;
-    background: #1e293b;
-    color: #cbd5e1;
-    padding: 7px 12px;
-    border-radius: 8px;
-    font-size: 13px;
-    font-weight: 700;
-    cursor: pointer;
+  .barn-name {
+    font-size: 17px;
+    font-weight: 800;
   }
-  .nav-btn.active {
-    background: #14b8a6;
-    color: #042f2e;
+  .barn-sub {
+    font-size: 12px;
+    color: #475569;
   }
-  .container-full {
-    width: 100%;
-    padding: 12px;
-  }
-
-  .dual-stage-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 14px;
-    margin-bottom: 14px;
-    width: 100%;
-  }
-  .stage-panel {
-    background: #fff;
-    border-radius: 14px;
-    padding: 16px;
-    border: 1px solid #e2e8f0;
-  }
-  .stage-panel.nursery { border-top: 5px solid #0f766e; }
-  .stage-panel.finisher { border-top: 5px solid #b45309; }
-  .panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 12px;
-  }
-  .panel-title { font-size: 18px; font-weight: 900; }
-  .sub-kpi-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-  }
-  .sub-kpi {
-    background: #f8fafc;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid #e2e8f0;
-  }
-  .sub-kpi-lbl { font-size: 12px; color: var(--muted); font-weight: 700; }
-  .sub-kpi-num { font-size: 22px; font-weight: 900; margin-top: 4px; }
-
-  .summary-card {
-    background: #fff;
-    border-radius: 14px;
-    padding: 16px;
-    border: 1px solid #e2e8f0;
-    margin-bottom: 14px;
-  }
-  .alert-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 10px;
-    margin-top: 10px;
-  }
-  .alert-item {
-    padding: 10px 12px;
-    border-radius: 10px;
+  .matrix-chip {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
     border: 1px solid #cbd5e1;
-    font-size: 13px;
-  }
-  .alert-item.red { background: #fecaca; border-color: #ef4444; }
-  .alert-item.yellow { background: #fef08a; border-color: #eab308; }
-
-  .toolbar {
-    background: #fff;
-    padding: 10px 12px;
-    border-radius: 12px;
-    border: 1px solid #e2e8f0;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-    width: 100%;
-  }
-  .filter-group, .action-group {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .pill-btn {
-    padding: 6px 12px;
-    border-radius: 999px;
-    border: 1.5px solid #cbd5e1;
-    background: #fff;
-    font-size: 13px;
+    background: #f8fafc;
+    color: #334155;
     font-weight: 700;
     cursor: pointer;
-    color: #334155;
   }
-  .pill-btn.active {
+  .eng-edit-chip {
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    border: 1px solid #fdba74;
+    background: #ffedd5;
+    color: #9a3412;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .zero-close-chip {
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    border: 1px solid #fda4af;
+    background: #ffe4e6;
+    color: #be123c;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .step-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .step-btn.plus {
     background: #0f172a;
     color: #fff;
     border-color: #0f172a;
   }
-  .btn {
-    padding: 7px 12px;
+  .death-input {
+    width: 54px;
+    height: 38px;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 800;
+    border: 1.5px solid #94a3b8;
     border-radius: 8px;
+    padding: 0;
+  }
+
+  .card-foot {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px solid rgba(0,0,0,0.06);
+  }
+  .mini-btn {
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: rgba(255,255,255,0.85);
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    cursor: pointer;
+  }
+  .mini-btn.zero-done {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+  }
+  .mini-btn.clear {
+    color: #be123c;
+    border-color: #fecdd3;
+    background: #fff1f2;
+  }
+
+  .bottom-bar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border-top: 1px solid var(--border);
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    display: flex;
+    gap: 8px;
+    z-index: 40;
+  }
+  .submit-btn {
+    flex: 1;
+    height: 44px;
     border: none;
-    font-size: 13px;
+    border-radius: 9px;
+    background: #0f766e;
+    color: #fff;
+    font-size: 15px;
     font-weight: 800;
     cursor: pointer;
+  }
+  .retry-btn {
+    height: 44px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 9px;
+    background: #d97706;
     color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    display: none;
+    cursor: pointer;
   }
-  .btn-line { background: #06c755; }
-  .btn-blue { background: #2563eb; }
-  .btn-teal { background: #0f766e; }
-  .btn-slate { background: #475569; }
-  .btn-red { background: #dc2626; }
 
-  .table-wrap {
-    background: #fff;
-    border-radius: 12px;
-    border: 1px solid #e2e8f0;
-    overflow-x: auto;
-    width: 100%;
+  .dash-wrap { padding: 10px; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 10px;
   }
-  table {
+  .kpi-box {
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+  }
+  .kpi-label { font-size: 12px; color: var(--muted); }
+  .kpi-val { font-size: 22px; font-weight: 800; margin-top: 2px; }
+  .rank-card {
+    background: #fff;
+    border-radius: 9px;
+    padding: 9px 12px;
+    margin-bottom: 6px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .prog-track {
+    width: 100%;
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 5px;
+  }
+  .prog-fill { height: 100%; border-radius: 999px; }
+
+  .matrix-table {
     width: 100%;
     border-collapse: collapse;
     font-size: 13px;
+    margin-top: 6px;
   }
-  th, td {
-    padding: 8px 10px;
-    text-align: right;
-    border-bottom: 1px solid #e2e8f0;
-    white-space: nowrap;
+  .matrix-table th, .matrix-table td {
+    border: 1px solid #cbd5e1;
+    padding: 6px 8px;
+    text-align: center;
   }
-  th:first-child, td:first-child,
-  th:nth-child(2), td:nth-child(2) {
-    text-align: left;
-  }
-  th {
-    background: #f8fafc;
+  .matrix-table th {
+    background: #f1f5f9;
     font-weight: 800;
-    color: #334155;
-    position: sticky;
-    top: 0;
-    z-index: 2;
   }
-  tr.row-yellow { background: var(--yellow-bg); }
-  tr.row-red { background: var(--red-bg); }
-  tr.row-cleared { opacity: 0.6; background: #f8fafc; }
+  .cell-yel { background: #fef08a; font-weight: 800; }
+  .cell-red { background: #fecaca; font-weight: 800; color: #991b1b; }
 
-  .matrix-table {
+  /* 全場橫向週別矩陣總表 */
+  .full-matrix-wrap {
+    background: #fff;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    overflow-x: auto;
+    width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  .full-matrix-table {
     border-collapse: collapse;
     width: 100%;
     font-size: 12px;
   }
-  .matrix-table th, .matrix-table td {
+  .full-matrix-table th, .full-matrix-table td {
     border: 1px solid #94a3b8;
     padding: 5px 7px;
     text-align: center;
+    white-space: nowrap;
   }
-  .matrix-table th {
+  .full-matrix-table th {
     background: #e2e8f0;
     color: #0f172a;
     font-weight: 800;
+    position: sticky;
+    top: 0;
+    z-index: 2;
   }
-  .matrix-table td.sticky-col, .matrix-table th.sticky-col {
+  .full-matrix-table td.sticky-col, .full-matrix-table th.sticky-col {
     position: sticky;
     left: 0;
     background: #f8fafc;
@@ -227,15 +477,9 @@
     font-weight: 900;
     border-right: 2px solid #64748b;
   }
-  .cell-red {
-    background: #fecaca !important;
-    color: #991b1b;
-    font-weight: 800;
-  }
-  .cell-yellow {
-    background: #fde68a !important;
-    color: #92400e;
-    font-weight: 800;
+  .full-matrix-table th.sticky-col {
+    z-index: 4;
+    background: #cbd5e1;
   }
   .cell-latest {
     background: #fef08a !important;
@@ -243,327 +487,301 @@
     font-weight: 900;
   }
 
-  .tag {
-    display: inline-block;
-    padding: 2px 7px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 800;
-  }
-  .tag-n { background: #ccfbf1; color: #115e59; }
-  .tag-f { background: #fef3c7; color: #92400e; }
-  .tag-ok { background: #dcfce7; color: #166534; }
-  .tag-y { background: #eab308; color: #fff; }
-  .tag-r { background: #dc2626; color: #fff; }
-  .tag-grade { background: #e0e7ff; color: #3730a3; margin-left: 4px; }
-
-  .card-box {
-    background: #fff;
-    border-radius: 12px;
-    padding: 14px;
-    border: 1px solid #e2e8f0;
-    margin-bottom: 14px;
-    width: 100%;
-  }
-  .card-box h3 { margin: 0 0 10px 0; font-size: 16px; font-weight: 900; }
-  input[type="text"], input[type="number"], input[type="date"], select {
-    height: 36px;
-    border: 1.5px solid #cbd5e1;
-    border-radius: 8px;
-    padding: 0 10px;
-    font-size: 14px;
-  }
-  .staff-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
-    padding: 4px 10px;
-    border-radius: 999px;
-    font-size: 13px;
-    font-weight: 700;
-    margin: 3px;
-  }
-  .staff-chip button { border: none; background: none; color: #dc2626; font-weight: 900; cursor: pointer; }
-  .hidden { display: none !important; }
-  .toast {
-    position: fixed;
-    top: 56px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #0f172a;
-    color: #fff;
-    padding: 10px 18px;
-    border-radius: 999px;
-    font-size: 14px;
-    font-weight: 700;
-    z-index: 90;
-    display: none;
-  }
+  /* Modal */
   .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.65);
+    background: rgba(15, 23, 42, 0.55);
     display: none;
-    align-items: center;
+    align-items: flex-end;
     justify-content: center;
-    padding: 12px;
     z-index: 60;
   }
   .modal-backdrop.open { display: flex; }
-  .modal-box {
+  .modal-sheet {
     background: #fff;
     width: 100%;
-    max-width: 520px;
-    border-radius: 14px;
-    padding: 16px;
-    max-height: 90vh;
+    max-height: 92vh;
     overflow-y: auto;
+    border-radius: 16px 16px 0 0;
+    padding: 16px;
   }
-  .wk-grid {
+  .modal-title {
+    font-size: 16px;
+    font-weight: 800;
+    margin: 0 0 12px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .form-group { margin-bottom: 10px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+  .form-group input, .form-group select { width: 100%; }
+  .balance-box {
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .wk-edit-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 6px;
     margin-bottom: 12px;
   }
-  .wk-cell {
+  .wk-edit-cell {
     background: #f8fafc;
     border: 1px solid #cbd5e1;
     border-radius: 6px;
     padding: 4px;
     text-align: center;
   }
-  .wk-cell span { display: block; font-size: 11px; color: #475569; font-weight: 700; }
-  .wk-cell input { width: 100%; height: 28px; text-align: center; font-size: 13px; font-weight: 800; padding: 0; margin-top: 2px; }
+  .wk-edit-cell span { display: block; font-size: 11px; color: #475569; font-weight: 700; }
+  .wk-edit-cell input { width: 100%; height: 28px; text-align: center; font-size: 13px; font-weight: 800; padding: 0; margin-top: 2px; }
+
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0f172a;
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    z-index: 90;
+    display: none;
+    white-space: nowrap;
+  }
 </style>
 </head>
 <body>
 
 <div class="topbar">
-  <div class="topbar-title">📊 大峯牧場戰情儀表板（管理者端）</div>
+  <div class="topbar-title" id="brandSecretTrigger">
+    <span id="syncDot" class="sync-dot"></span>
+    大峯牧場
+  </div>
   <div class="nav-tabs">
-    <button type="button" class="nav-btn active" data-tab="overview">1. 在養總覽</button>
-    <button type="button" class="nav-btn" data-tab="details">2. 各棟舍狀況明細</button>
-    <button type="button" class="nav-btn" data-tab="weekly">3. 每週死汰矩陣</button>
-    <button type="button" class="nav-btn" data-tab="logs">4. 異動流水帳</button>
-    <button type="button" class="nav-btn" data-tab="settings">5. 串接與設定</button>
+    <button type="button" class="nav-btn active" data-tab="input">每日登錄</button>
+    <button type="button" class="nav-btn" data-tab="matrix">死汰矩陣</button>
+    <button type="button" class="nav-btn" data-tab="records">異動紀錄</button>
+    <button type="button" class="nav-btn" data-tab="board">育成看板</button>
   </div>
 </div>
 
-<!-- 頁面 1：在養總覽 -->
-<div id="tab-overview" class="container-full">
-  <div class="toolbar">
-    <div style="font-weight:900;font-size:15px;">全場即時在養規模與預警總覽</div>
-    <div class="action-group">
-      <button type="button" class="btn btn-line" id="btnCopyLineReport">📋 複製 LINE 戰情快報</button>
-      <button type="button" class="btn btn-blue" id="btnPullCloud1">☁️ 從 Google 同步最新</button>
-      <button type="button" class="btn btn-red" id="btnHardReset1">🧹 清除快取重載</button>
-    </div>
-  </div>
-
-  <div class="dual-stage-grid">
-    <div class="stage-panel nursery">
-      <div class="panel-header">
-        <span class="panel-title" style="color:#0f766e;">🐷 保育段在養總覽</span>
-        <span id="nActiveBarnsTag" class="tag tag-n">0 棟在養</span>
-      </div>
-      <div class="sub-kpi-row">
-        <div class="sub-kpi">
-          <div class="sub-kpi-lbl">保育在養總頭數</div>
-          <div class="sub-kpi-num" id="nAliveTotal" style="color:#0f766e;">0</div>
-        </div>
-        <div class="sub-kpi">
-          <div class="sub-kpi-lbl">保育平均育成率</div>
-          <div class="sub-kpi-num" id="nAvgSurv">0%</div>
-        </div>
-        <div class="sub-kpi">
-          <div class="sub-kpi-lbl">預警棟數(紅/黃)</div>
-          <div class="sub-kpi-num" id="nAlertCount">0 / 0</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="stage-panel finisher">
-      <div class="panel-header">
-        <span class="panel-title" style="color:#b45309;">🐖 肉豬段在養總覽</span>
-        <span id="fActiveBarnsTag" class="tag tag-f">0 棟在養</span>
-      </div>
-      <div class="sub-kpi-row">
-        <div class="sub-kpi">
-          <div class="sub-kpi-lbl">肉豬在養總頭數</div>
-          <div class="sub-kpi-num" id="fAliveTotal" style="color:#b45309;">0</div>
-        </div>
-        <div class="sub-kpi">
-          <div class="sub-kpi-lbl">肉豬平均育成率</div>
-          <div class="sub-kpi-num" id="fAvgSurv">0%</div>
-        </div>
-        <div class="sub-kpi">
-          <div class="sub-kpi-lbl">預警棟數(紅/黃)</div>
-          <div class="sub-kpi-num" id="fAlertCount">0 / 0</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div class="summary-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:15px;">🚨 當週超過 1.5σ / 3.0σ 預警棟舍重點關注</strong>
-      <span style="font-size:12px;color:#64748b;">紅底：>3.0σ 嚴重 ｜ 黃底：>1.5σ 發病</span>
-    </div>
-    <div id="overviewAlertCards" class="alert-grid"></div>
-  </div>
+<!-- 工程模式狀態列 -->
+<div id="engModeBanner" class="eng-banner hidden">
+  <span>🛠️ 工程校正模式已開啟（可修改原始頭數、單週死汰與狀態）</span>
+  <button type="button" id="btnExitEngMode">退出模式</button>
 </div>
 
-<!-- 頁面 2：各棟舍狀況明細 -->
-<div id="tab-details" class="container-full hidden">
-  <div class="toolbar">
-    <div class="filter-group">
-      <button type="button" class="pill-btn active" data-filter="all">全部在養</button>
-      <button type="button" class="pill-btn" data-filter="nursery">僅看保育段</button>
-      <button type="button" class="pill-btn" data-filter="finisher">僅看肉豬段</button>
-      <button type="button" class="pill-btn" data-filter="alert">🚨 僅看紅/黃燈</button>
-      <button type="button" class="pill-btn" data-filter="cleared">🧹 已結清空舍</button>
+<!-- 分頁 1：員工現場輸入 -->
+<div id="tab-input">
+  <div class="control-bar">
+    <div class="row-flex">
+      <div class="seg-wrap">
+        <button type="button" id="btnStageNursery" class="seg-btn active" data-stage="nursery">保育段</button>
+        <button type="button" id="btnStageFinisher" class="seg-btn" data-stage="finisher">肉豬段</button>
+      </div>
+      <button type="button" id="btnPullCloudNow" class="btn-new" title="同步最新棟舍與紀錄">🔄 同步</button>
+      <button type="button" id="btnHardResetCache" class="btn-new btn-reset-cache" title="清除手機舊快取並重新從試算表載入">🧹 重載</button>
+      <button type="button" id="btnOpenNewBatch" class="btn-new">＋新入舍</button>
     </div>
-    <div class="action-group">
-      <select id="detailSortSelect" style="height:34px;font-size:13px;font-weight:700;border-color:#0f766e;background:#f0fdfa;color:#115e59;">
-        <option value="default">排序：預設順序</option>
-        <option value="barn_asc">排序：按棟舍編號 (小→大)</option>
-        <option value="birth_asc">排序：按生日 (早→晚 / 週齡大)</option>
-        <option value="birth_desc">排序：按生日 (晚→早 / 週齡小)</option>
-        <option value="surv_asc">排序：按育成率 (低→高 / 優先關注)</option>
-        <option value="surv_desc">排序：按育成率 (高→低)</option>
+
+    <div class="row-flex">
+      <select id="staffSelect" style="flex:1;min-width:0;"></select>
+      <input type="date" id="reportDate" style="width:132px;flex-shrink:0;">
+    </div>
+
+    <div id="newStaffBox" class="new-staff-bar">
+      <input type="text" id="newStaffInput" placeholder="第一次填報請輸入您的姓名">
+      <button type="button" id="btnAddStaff" class="btn-sm btn-dark">新增</button>
+      <button type="button" id="btnCancelStaff" class="btn-sm btn-light hidden">取消</button>
+    </div>
+  </div>
+
+  <div class="sub-strip">
+    <span id="checkProgressText">已確認 0 / 0 棟</span>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <select id="barnSortSelect" class="sort-select">
+        <option value="ageDesc">週齡(大→小)</option>
+        <option value="ageAsc">週齡(小→大)</option>
+        <option value="nameAsc">棟號排序</option>
+        <option value="alertFirst">異常亮燈優先</option>
       </select>
-      <button type="button" class="btn btn-blue" id="btnPullCloud2">☁️ 同步雲端</button>
-      <button type="button" class="btn btn-slate" id="btnExportCsv">📥 匯出明細 CSV</button>
+      <button type="button" id="btnConfirmAllZero" class="btn-link">其餘0死</button>
     </div>
   </div>
 
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr>
-          <th>階段</th>
-          <th>棟舍</th>
-          <th>出生日期</th>
-          <th>週齡</th>
-          <th>總入舍</th>
-          <th>留級移入</th>
-          <th>累計死亡</th>
-          <th>安樂死</th>
-          <th>遺失盤差</th>
-          <th>轉出/出售</th>
-          <th>目前在養</th>
-          <th>本週死汰率</th>
-          <th>育成率</th>
-          <th>盤點誤差</th>
-          <th>狀態</th>
-          <th>校正</th>
-        </tr>
-      </thead>
-      <tbody id="adminTableBody"></tbody>
-    </table>
+  <div id="barnList" class="barn-list"></div>
+
+  <div class="bottom-bar">
+    <button type="button" id="btnRetrySync" class="retry-btn">重傳 (<span id="queueCount">0</span>)</button>
+    <button type="button" id="btnSaveDaily" class="submit-btn">儲存今日異動</button>
   </div>
 </div>
 
-<!-- 頁面 3：每棟每週死汰矩陣 -->
-<div id="tab-weekly" class="container-full hidden">
-  <div class="toolbar">
-    <div class="filter-group">
-      <button type="button" class="pill-btn active" data-wstage="nursery">保育段 (5周~17周)</button>
-      <button type="button" class="pill-btn" data-wstage="finisher">肉豬段 (13周~35周)</button>
+<!-- 分頁 2：全場每週死汰矩陣總表 -->
+<div id="tab-matrix" class="dash-wrap hidden">
+  <div class="row-flex" style="margin-bottom:8px;">
+    <div class="seg-wrap">
+      <button type="button" class="seg-btn active" id="mtxStageNursery" data-mstage="nursery">保育段 (5~17週)</button>
+      <button type="button" class="seg-btn" id="mtxStageFinisher" data-mstage="finisher">肉豬段 (13~35週)</button>
     </div>
-    <div class="action-group">
-      <button type="button" class="btn btn-teal" id="btnToggleMatrixMode">🔄 目前顯示：死亡頭數（點此切換為死亡率 %）</button>
-      <button type="button" class="btn btn-slate" id="btnExportMatrixCsv">📥 匯出週別矩陣 CSV</button>
-    </div>
+    <button type="button" id="btnToggleFullMatrixMode" class="btn-new" style="background:#0f766e;color:#fff;border-color:#0f766e;">顯示：死亡頭數</button>
   </div>
 
-  <div style="font-size:12px;color:#475569;margin-bottom:8px;display:flex;gap:12px;flex-wrap:wrap;">
-    <span>排序規則：依<strong>出生日期（早 → 晚）</strong>排列 ｜ 色塊說明：</span>
-    <span style="background:#fde68a;padding:1px 6px;border:1px solid #eab308;font-weight:700;">淡黃底：超過 1.5σ (發病警戒)</span>
-    <span style="background:#fecaca;padding:1px 6px;border:1px solid #ef4444;font-weight:700;">粉紅底：超過 3.0σ (嚴重異常)</span>
-    <span style="background:#fef08a;padding:1px 6px;outline:2px solid #ca8a04;font-weight:700;">黃框亮底：該棟最新一週</span>
+  <div style="font-size:11px;color:#475569;margin-bottom:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <span>依<strong>生日(早→晚)</strong>排序：</span>
+    <span style="background:#fef08a;padding:1px 5px;border:1px solid #eab308;font-weight:700;">淡黃 >1.5σ</span>
+    <span style="background:#fecaca;padding:1px 5px;border:1px solid #ef4444;font-weight:700;">粉紅 >3.0σ</span>
+    <span style="background:#fef08a;padding:1px 5px;outline:1.5px solid #ca8a04;font-weight:700;">黃框 最新週</span>
   </div>
 
-  <div class="table-wrap" id="weeklyMatrixWrap"></div>
+  <div class="full-matrix-wrap" id="fullWeeklyMatrixWrap"></div>
 </div>
 
-<!-- 頁面 4：現場異動流水帳（管理者可撤銷任何歷史日期） -->
-<div id="tab-logs" class="container-full hidden">
-  <div class="card-box">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-      <h3 style="margin:0;">🧾 現場人員操作流水帳（管理者可撤銷任意日期誤填）</h3>
-      <button type="button" class="btn btn-slate" id="btnExportLogsCsv">📥 匯出流水帳 CSV</button>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>填報日期</th>
-            <th>填報人</th>
-            <th>階段</th>
-            <th>棟舍</th>
-            <th>異動類型</th>
-            <th>死亡/安樂死</th>
-            <th>移轉/出售/入舍</th>
-            <th>目標去向</th>
-            <th>本週死汰率</th>
-            <th>預警燈號</th>
-            <th>剩餘在養</th>
-            <th>操作</th>
-          </tr>
-        </thead>
-        <tbody id="logsTableBody"></tbody>
-      </table>
-    </div>
+<!-- 分頁 3：全場死汰與異動紀錄（限當天撤銷修改） -->
+<div id="tab-records" class="dash-wrap hidden">
+  <div class="row-flex" style="margin-bottom:8px;">
+    <select id="recFilterStage" style="flex:1;">
+      <option value="ALL">全部階段</option>
+      <option value="保育段">保育段</option>
+      <option value="肉豬段">肉豬段</option>
+    </select>
+    <select id="recFilterType" style="flex:1;">
+      <option value="ALL">全部類型</option>
+      <option value="每日死汰">每日死汰</option>
+      <option value="出售">出售紀錄</option>
+      <option value="入肉">保育入肉</option>
+      <option value="移棟">移棟分散</option>
+      <option value="盤點結清">盤點結清</option>
+      <option value="結清空舍">結清空舍</option>
+    </select>
+    <select id="recFilterBarn" style="flex:1;">
+      <option value="ALL">全部棟舍</option>
+    </select>
+    <button type="button" id="btnRefreshRecords" class="btn-new" style="padding:0 8px;">🔄</button>
   </div>
+  <div id="recordsSummaryBar" style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12px;color:#0f172a;margin-bottom:8px;font-weight:700;line-height:1.5;"></div>
+  <div id="recordsCardList"></div>
 </div>
 
-<!-- 頁面 5：Google 試算表串接與人員管理 -->
-<div id="tab-settings" class="container-full hidden">
-  <div class="card-box">
-    <h3>👷 現場填報人員名單管理</h3>
-    <div style="display:flex;gap:8px;max-width:420px;margin-bottom:10px;">
-      <input type="text" id="adminNewStaff" placeholder="輸入員工姓名..." style="flex:1;">
-      <button type="button" class="btn btn-teal" id="btnAdminAddStaff">➕ 新增人員</button>
-    </div>
-    <div id="adminStaffList"></div>
+<!-- 分頁 4：員工育成率看板 -->
+<div id="tab-board" class="dash-wrap hidden">
+  <div class="seg-wrap" style="margin-bottom:10px;">
+    <button type="button" class="seg-btn active" id="boardStageNursery" data-bstage="nursery">保育段</button>
+    <button type="button" class="seg-btn" id="boardStageFinisher" data-bstage="finisher">肉豬段</button>
   </div>
+  <div class="kpi-grid" id="empKpiGrid"></div>
+  <div id="empRankList"></div>
+</div>
 
-  <div class="card-box">
-    <h3>🔐 現場工程模式 PIN 碼設定</h3>
-    <div style="display:flex;gap:8px;max-width:340px;">
-      <input type="text" id="adminPinInput" placeholder="預設 8888" style="flex:1;">
-      <button type="button" class="btn btn-teal" id="btnSavePin">💾 儲存 PIN 碼</button>
+<!-- Modal 1：入肉 / 出售 / 移棟 -->
+<div id="modalMove" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="moveModalTitle">棟舍異動</span>
+      <button type="button" class="btn-sm btn-light" data-close-modal="modalMove">✕</button>
     </div>
-    <p style="font-size:12px;color:#64748b;margin:6px 0 0 0;">在現場輸入端頂部點擊「大峯牧場」5 下並輸入此 PIN 碼，即可開啟工程校正模式。</p>
-  </div>
-
-  <div class="card-box">
-    <h3>🔗 Google 試算表後台串接設定</h3>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-      <input type="text" id="gasUrlInput" placeholder="https://script.google.com/macros/s/...../exec" style="flex:1;min-width:260px;">
-      <button type="button" class="btn btn-teal" id="btnSaveGasUrl">💾 儲存串接網址</button>
-      <button type="button" class="btn btn-blue" id="btnPushSnapshotNow">⬆️ 將目前在養基準寫入試算表</button>
-    </div>
-  </div>
-
-  <div class="card-box">
-    <h3>🔄 系統資料重置</h3>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button type="button" class="btn btn-blue" id="btnHardReset2">🧹 清除本地快取並從試算表重載</button>
-      <button type="button" class="btn btn-red" id="btnResetAll">⚠️ 恢復為原始 Excel 初始在養數據（並推上試算表）</button>
-    </div>
+    <div id="moveModalBody"></div>
   </div>
 </div>
 
-<!-- 管理者手動校正頭數與週死汰彈窗 -->
-<div id="modalEditBarn" class="modal-backdrop">
-  <div class="modal-box">
-    <h3 id="editBarnTitle" style="margin-top:0;">校正棟舍帳務參數</h3>
-    <div id="editBarnBody"></div>
+<!-- Modal 2：盤點結清（僅限安樂死 / 遺失盤差補平零頭） -->
+<div id="modalClear" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="clearModalTitle">棟舍盤點結清</span>
+      <button type="button" class="btn-sm btn-light" data-close-modal="modalClear">✕</button>
+    </div>
+    <div id="clearModalBody"></div>
+  </div>
+</div>
+
+<!-- Modal 3：新入舍（支援直接點選已出清空舍） -->
+<div id="modalNewBatch" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span>新入舍登錄（空舍進豬）</span>
+      <button type="button" class="btn-sm btn-light" data-close-modal="modalNewBatch">✕</button>
+    </div>
+    <div class="form-group">
+      <label>階段別</label>
+      <select id="nbStage">
+        <option value="nursery">保育段</option>
+        <option value="finisher">肉豬段</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>選擇空舍棟號（含已結清空舍）</label>
+      <select id="nbBarnSelect"></select>
+    </div>
+    <div class="form-group hidden" id="nbCustomBarnWrap">
+      <label>手動輸入新棟舍編號</label>
+      <input type="text" id="nbBarn" placeholder="例如：7-2B 或 29棟">
+    </div>
+    <div class="form-group">
+      <label>入舍頭數（分散空舍可填 0）</label>
+      <input type="number" id="nbHead" min="0" placeholder="輸入頭數">
+    </div>
+    <div class="form-group">
+      <label>入舍日期</label>
+      <input type="date" id="nbInDate">
+    </div>
+    <div class="form-group">
+      <label>出生日期</label>
+      <input type="date" id="nbBirthDate">
+    </div>
+    <button type="button" id="btnConfirmNewBatch" class="submit-btn" style="width:100%;">確認建立入舍</button>
+  </div>
+</div>
+
+<!-- Modal 4：單棟每週死汰矩陣 -->
+<div id="modalMatrix" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="matrixModalTitle">每週死汰矩陣</span>
+      <button type="button" class="btn-sm btn-light" data-close-modal="modalMatrix">✕</button>
+    </div>
+    <div id="matrixModalBody"></div>
+  </div>
+</div>
+
+<!-- Modal 5：工程模式 PIN 碼驗證 -->
+<div id="modalPin" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span>🔐 工程人員驗證</span>
+      <button type="button" class="btn-sm btn-light" data-close-modal="modalPin">✕</button>
+    </div>
+    <div class="form-group">
+      <label>請輸入工程校正 PIN 碼</label>
+      <input type="password" id="engPinInput" inputmode="numeric" placeholder="輸入 PIN 碼（預設 8888）">
+    </div>
+    <button type="button" id="btnVerifyPin" class="submit-btn" style="width:100%;background:#ea580c;">確認解鎖工程模式</button>
+  </div>
+</div>
+
+<!-- Modal 6：工程模式單棟全參數與逐週死汰救援編輯 -->
+<div id="modalEngEdit" class="modal-backdrop">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span id="engEditTitle">🛠️ 工程帳務校正</span>
+      <button type="button" class="btn-sm btn-light" data-close-modal="modalEngEdit">✕</button>
+    </div>
+    <div id="engEditBody"></div>
   </div>
 </div>
 
@@ -676,15 +894,44 @@ const STORAGE_KEYS = {
   ENG_PIN: 'dafeng_eng_pin_v5'
 };
 
-let currentFilter = 'all';
-let currentDetailSort = 'default';
-let weeklyStage = 'nursery';
-let matrixMode = 'count';
+let currentStage = 'nursery';
+let boardStage = 'nursery';
+let fullMatrixStage = 'nursery';
+let fullMatrixMode = 'count';
+let dailyInputs = {};
+let zeroConfirmed = {};
+let isSyncingQueue = false;
+let isEngineerMode = false;
+let secretTapCount = 0;
+let secretTapTimer = null;
 
 function getLocalTodayStr() {
   const now = new Date();
   const offsetMs = now.getTimezoneOffset() * 60000;
   return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
+}
+
+function genUniqueId(prefix, barnName) {
+  return `${prefix}${barnName}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+// 頭數加權平均計算合併後的出生日期（保育轉肉豬分批併入用）
+function calcWeightedBirthDate(existingHeads, existingBirthStr, incomingHeads, incomingBirthStr, fallbackDateStr) {
+  const n1 = Math.max(0, Number(existingHeads) || 0);
+  const n2 = Math.max(0, Number(incomingHeads) || 0);
+  const d1 = existingBirthStr ? new Date(existingBirthStr + 'T00:00:00').getTime() : NaN;
+  const d2 = incomingBirthStr ? new Date(incomingBirthStr + 'T00:00:00').getTime() : NaN;
+
+  if (n1 <= 0 || isNaN(d1)) {
+    return incomingBirthStr || existingBirthStr || fallbackDateStr;
+  }
+  if (n2 <= 0 || isNaN(d2)) {
+    return existingBirthStr || fallbackDateStr;
+  }
+  const avgMs = Math.round(((n1 * d1) + (n2 * d2)) / (n1 + n2));
+  const avgDate = new Date(avgMs);
+  const offsetMs = avgDate.getTimezoneOffset() * 60000;
+  return new Date(avgDate.getTime() - offsetMs).toISOString().slice(0, 10);
 }
 
 function loadJSON(key, fallback) {
@@ -726,8 +973,14 @@ function deduplicateBarns(list) {
   return result;
 }
 
-function getBarns() { return deduplicateBarns(loadJSON(STORAGE_KEYS.BARNS, INITIAL_BARNS)); }
-function setBarns(list) { saveJSON(STORAGE_KEYS.BARNS, deduplicateBarns(list)); }
+function getBarns() {
+  const raw = loadJSON(STORAGE_KEYS.BARNS, INITIAL_BARNS);
+  return deduplicateBarns(raw);
+}
+function setBarns(list) {
+  const cleaned = deduplicateBarns(list);
+  saveJSON(STORAGE_KEYS.BARNS, cleaned);
+}
 
 function calcCurrentAlive(b) {
   return Math.max(0, (Number(b.initHead)||0) + (Number(b.gradeIn)||0) - (Number(b.dead)||0) - (Number(b.euth)||0) - (Number(b.lost)||0) - (Number(b.outHead)||0));
@@ -752,12 +1005,43 @@ function getSigmaThresholds(stage, barnName, ageWk) {
   if (row && row[ageWk]) return { yPct: row[ageWk][0], rPct: row[ageWk][1] };
   return stage === 'nursery' ? { yPct: 1.50, rPct: 2.50 } : { yPct: 0.60, rPct: 0.90 };
 }
+
 function getWeekDeadBase(b, ageWk) {
   if (b.weekly && b.weekly[String(ageWk)] !== undefined) {
     return Number(b.weekly[String(ageWk)]) || 0;
   }
   return 0;
 }
+
+function getAvailableEmptyBarns(stage, allBarns) {
+  const activeNames = new Set(allBarns.filter(b => b.stage === stage && b.status === 'active').map(b => b.barn.trim()));
+  const presetNames = stage === 'nursery' ? Object.keys(DEFAULT_NURSERY_THRESHOLDS) : Object.keys(DEFAULT_FINISHER_THRESHOLDS);
+  const clearedNames = allBarns.filter(b => b.stage === stage && b.status === 'cleared').map(b => b.barn.trim());
+  const candidates = Array.from(new Set([...clearedNames, ...presetNames]));
+  return candidates
+    .filter(name => !activeNames.has(name))
+    .map(name => ({
+      name,
+      wasCleared: clearedNames.includes(name)
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant', { numeric: true }));
+}
+
+function populateNewBatchEmptySelect() {
+  const stg = document.getElementById('nbStage').value;
+  const sel = document.getElementById('nbBarnSelect');
+  const customWrap = document.getElementById('nbCustomBarnWrap');
+  const emptyList = getAvailableEmptyBarns(stg, getBarns());
+
+  let opts = emptyList.map(item =>
+    `<option value="${item.name}">${item.name}${item.wasCleared ? '（已結清空舍）' : '（空舍）'}</option>`
+  ).join('');
+  opts += `<option value="__CUSTOM__">＋ 手動輸入其他新棟舍編號...</option>`;
+
+  sel.innerHTML = opts;
+  customWrap.classList.toggle('hidden', sel.value !== '__CUSTOM__');
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -766,167 +1050,197 @@ function showToast(msg) {
   window._t = setTimeout(() => { el.style.display = 'none'; }, 2600);
 }
 
-async function pushAdminSync(events = []) {
-  const url = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
-  if (!url) { showToast('尚未設定 Google 串接網址'); return false; }
-  try {
-    await fetch(url, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'syncBatch',
-        events: events,
-        barnsSnapshot: getBarns()
-      })
-    });
-    return true;
-  } catch (err) {
-    return false;
-  }
+// 情境 B：當某棟在養頭數清點扣減為 0 時，自動彈窗詢問是否結清轉空舍
+function promptAutoCloseZeroBarns(zeroBarnsList, reportDate, staff) {
+  if (!zeroBarnsList || zeroBarnsList.length === 0) return;
+  const names = zeroBarnsList.map(b => b.barn).join('、');
+  const ok = confirm(`【${names}】目前在養頭數已清點為 0 頭！\n\n是否立即結清此批次並釋出成為空舍？\n（按「確定」立即結清下架供新進豬；按「取消」暫留卡片稍後手動結清）`);
+  if (!ok) return;
+
+  const barns = getBarns();
+  zeroBarnsList.forEach(zb => {
+    const target = barns.find(x => x.id === zb.id);
+    if (target && calcCurrentAlive(target) === 0 && target.status === 'active') {
+      target.status = 'cleared';
+      target.clearDate = reportDate;
+      delete dailyInputs[target.id];
+      delete zeroConfirmed[target.id];
+
+      enqueueEvent({
+        ts: new Date().toISOString(),
+        date: reportDate,
+        staff,
+        stage: target.stage === 'nursery' ? '保育段' : '肉豬段',
+        barn: target.barn,
+        type: '結清空舍',
+        deltaDead: 0,
+        moveCount: 0,
+        targetBarn: '清點歸零轉空舍',
+        remainAlive: 0,
+        survRate: calcSurvivalRate(target).toFixed(2) + '%'
+      });
+    }
+  });
+  setBarns(barns);
+  renderBarnCards();
+  showToast(`✔ ${names} 已結清轉為空舍`);
 }
 
-function enrichAllBarns() {
-  const today = getLocalTodayStr();
-  return getBarns().map(b => {
-    const ageWk = b.manualAge ? Number(b.manualAge) : calcAgeWeek(b.birthDate, today, b.stage);
-    const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, ageWk);
-    const denom = (Number(b.initHead)||0) + (Number(b.gradeIn)||0);
-    const wkDead = getWeekDeadBase(b, ageWk);
-    const wkPct = denom > 0 ? (wkDead / denom) * 100 : 0;
-    const alive = calcCurrentAlive(b);
-    const surv = calcSurvivalRate(b);
-    const errPct = denom > 0 ? (((Number(b.lost)||0) / denom) * 100) : 0;
+function renderStaffSelect() {
+  const staffList = loadJSON(STORAGE_KEYS.STAFF, []);
+  const sel = document.getElementById('staffSelect');
+  const newBox = document.getElementById('newStaffBox');
+  const cancelBtn = document.getElementById('btnCancelStaff');
 
-    let light = 'green';
-    if (b.status === 'active') {
-      if (wkPct > rPct && wkDead > 0) light = 'red';
-      else if (wkPct > yPct && wkDead > 0) light = 'yellow';
-    }
-    return { ...b, ageWk, yPct, rPct, denom, wkDead, wkPct, alive, surv, errPct, light };
-  });
-}
-
-function renderOverview() {
-  const enriched = enrichAllBarns();
-  window._enrichedBarns = enriched;
-
-  let nAlive = 0, nInit = 0, nLoss = 0, nRed = 0, nYel = 0, nCnt = 0;
-  let fAlive = 0, fInit = 0, fLoss = 0, fRed = 0, fYel = 0, fCnt = 0;
-  const alerts = [];
-
-  enriched.forEach(b => {
-    if (b.status !== 'active') return;
-    if (b.stage === 'nursery') {
-      nCnt++; nAlive += b.alive; nInit += b.denom; nLoss += ((b.dead||0)+(b.euth||0));
-      if (b.light === 'red') nRed++;
-      if (b.light === 'yellow') nYel++;
-    } else {
-      fCnt++; fAlive += b.alive; fInit += b.denom; fLoss += ((b.dead||0)+(b.euth||0));
-      if (b.light === 'red') fRed++;
-      if (b.light === 'yellow') fYel++;
-    }
-    if (b.light === 'red' || b.light === 'yellow') alerts.push(b);
-  });
-
-  document.getElementById('nActiveBarnsTag').textContent = `${nCnt} 棟在養`;
-  document.getElementById('nAliveTotal').textContent = nAlive.toLocaleString() + ' 頭';
-  document.getElementById('nAvgSurv').textContent = (nInit > 0 ? ((nInit - nLoss)/nInit*100).toFixed(1) : '100.0') + '%';
-  document.getElementById('nAlertCount').innerHTML = `<span style="color:#dc2626;">${nRed}紅</span> / <span style="color:#d97706;">${nYel}黃</span>`;
-
-  document.getElementById('fActiveBarnsTag').textContent = `${fCnt} 棟在養`;
-  document.getElementById('fAliveTotal').textContent = fAlive.toLocaleString() + ' 頭';
-  document.getElementById('fAvgSurv').textContent = (fInit > 0 ? ((fInit - fLoss)/fInit*100).toFixed(1) : '100.0') + '%';
-  document.getElementById('fAlertCount').innerHTML = `<span style="color:#dc2626;">${fRed}紅</span> / <span style="color:#d97706;">${fYel}黃</span>`;
-
-  const alertBox = document.getElementById('overviewAlertCards');
-  if (alerts.length === 0) {
-    alertBox.innerHTML = '<div style="color:#166534;font-weight:700;font-size:14px;padding:8px 0;">🟢 目前全場在養棟舍本週死汰皆在 1.5σ 正常範圍內！</div>';
+  sel.innerHTML = '';
+  if (staffList.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = '請先新增填報人';
+    sel.appendChild(opt);
+    newBox.classList.remove('hidden');
+    cancelBtn.classList.add('hidden');
   } else {
-    alertBox.innerHTML = alerts.map(b => `
-      <div class="alert-item ${b.light}">
-        <div style="display:flex;justify-content:space-between;font-weight:900;">
-          <span>${b.stage === 'nursery' ? '保育' : '肉豬'} ${b.barn} (${b.ageWk}週)</span>
-          <span>${b.light === 'red' ? '🚨 >3σ紅燈' : '⚠️ >1.5σ黃燈'}</span>
-        </div>
-        <div style="margin-top:4px;">本週死汰：<strong>${b.wkDead} 頭</strong> (${b.wkPct.toFixed(2)}%)</div>
-        <div style="font-size:12px;opacity:0.85;">閥值：1.5σ ${b.yPct}% ｜ 3σ ${b.rPct}% ｜ 育成率 ${b.surv.toFixed(1)}%</div>
-      </div>
-    `).join('');
+    staffList.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = '填報人：' + name;
+      sel.appendChild(opt);
+    });
+    const addOpt = document.createElement('option');
+    addOpt.value = '__ADD_NEW__';
+    addOpt.textContent = '＋ 新增人員...';
+    sel.appendChild(addOpt);
+
+    const lastStaff = localStorage.getItem('dafeng_last_staff_v5');
+    if (lastStaff && staffList.includes(lastStaff)) sel.value = lastStaff;
+    newBox.classList.add('hidden');
   }
 }
 
-function renderDetails() {
-  const enriched = enrichAllBarns();
-  window._enrichedBarns = enriched;
+function addNewStaff() {
+  const input = document.getElementById('newStaffInput');
+  const name = input.value.trim();
+  if (!name) { showToast('請輸入姓名'); return; }
+  const list = loadJSON(STORAGE_KEYS.STAFF, []);
+  if (!list.includes(name)) {
+    list.push(name);
+    saveJSON(STORAGE_KEYS.STAFF, list);
+  }
+  localStorage.setItem('dafeng_last_staff_v5', name);
+  input.value = '';
+  renderStaffSelect();
+  document.getElementById('staffSelect').value = name;
+  showToast('已新增：' + name);
+}
 
-  const filtered = enriched.filter(b => {
-    if (currentFilter === 'cleared') return b.status === 'cleared';
-    if (b.status !== 'active') return false;
-    if (currentFilter === 'nursery') return b.stage === 'nursery';
-    if (currentFilter === 'finisher') return b.stage === 'finisher';
-    if (currentFilter === 'alert') return b.light === 'red' || b.light === 'yellow';
-    return true;
+function renderBarnCards() {
+  const listEl = document.getElementById('barnList');
+  const reportDate = document.getElementById('reportDate').value;
+  const sortMode = document.getElementById('barnSortSelect')?.value || 'ageDesc';
+  const rawBarns = getBarns().filter(b => b.stage === currentStage && b.status === 'active');
+
+  let confirmedCount = 0;
+
+  const enriched = rawBarns.map(b => {
+    const todayDead = Number(dailyInputs[b.id] || 0);
+    if (zeroConfirmed[b.id] || todayDead > 0) confirmedCount++;
+
+    const ageWk = b.manualAge ? Number(b.manualAge) : calcAgeWeek(b.birthDate, reportDate, b.stage);
+    const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, ageWk);
+
+    const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+    const wkTotalDead = getWeekDeadBase(b, ageWk) + todayDead;
+    const wkRatePct = denom > 0 ? (wkTotalDead / denom) * 100 : 0;
+
+    let alertRank = 0;
+    let cardClass = 'barn-card';
+    if (wkRatePct > rPct && wkTotalDead > 0) {
+      cardClass += ' warn-red';
+      alertRank = 2;
+    } else if (wkRatePct > yPct && wkTotalDead > 0) {
+      cardClass += ' warn-yellow';
+      alertRank = 1;
+    }
+
+    const curAlive = Math.max(0, calcCurrentAlive(b) - todayDead);
+    return { b, todayDead, ageWk, wkTotalDead, wkRatePct, cardClass, alertRank, curAlive };
   });
 
-  if (currentDetailSort === 'barn_asc') {
-    filtered.sort((a, b) => String(a.barn || '').localeCompare(String(b.barn || ''), 'zh-Hant', { numeric: true }));
-  } else if (currentDetailSort === 'birth_asc') {
-    filtered.sort((a, b) => {
-      const da = a.birthDate || '9999-12-31';
-      const db = b.birthDate || '9999-12-31';
-      return da !== db ? da.localeCompare(db) : String(a.barn || '').localeCompare(String(b.barn || ''), 'zh-Hant', { numeric: true });
-    });
-  } else if (currentDetailSort === 'birth_desc') {
-    filtered.sort((a, b) => {
-      const da = a.birthDate || '0000-01-01';
-      const db = b.birthDate || '0000-01-01';
-      return da !== db ? db.localeCompare(da) : String(a.barn || '').localeCompare(String(b.barn || ''), 'zh-Hant', { numeric: true });
-    });
-  } else if (currentDetailSort === 'surv_asc') {
-    filtered.sort((a, b) => a.surv - b.surv);
-  } else if (currentDetailSort === 'surv_desc') {
-    filtered.sort((a, b) => b.surv - a.surv);
-  }
+  enriched.sort((x, y) => {
+    if (sortMode === 'ageDesc') {
+      if (y.ageWk !== x.ageWk) return y.ageWk - x.ageWk;
+      return x.b.barn.localeCompare(y.b.barn, 'zh-Hant', { numeric: true });
+    }
+    if (sortMode === 'ageAsc') {
+      if (x.ageWk !== y.ageWk) return x.ageWk - y.ageWk;
+      return x.b.barn.localeCompare(y.b.barn, 'zh-Hant', { numeric: true });
+    }
+    if (sortMode === 'nameAsc') {
+      return x.b.barn.localeCompare(y.b.barn, 'zh-Hant', { numeric: true });
+    }
+    if (sortMode === 'alertFirst') {
+      if (y.alertRank !== x.alertRank) return y.alertRank - x.alertRank;
+      return y.ageWk - x.ageWk;
+    }
+    return 0;
+  });
 
-  let tbody = '';
-  filtered.forEach(b => {
-    const trClass = b.status === 'cleared' ? 'row-cleared' : (b.light === 'red' ? 'row-red' : (b.light === 'yellow' ? 'row-yellow' : ''));
-    const stgBadge = b.stage === 'nursery' ? '<span class="tag tag-n">保育段</span>' : '<span class="tag tag-f">肉豬段</span>';
-    const gradeTag = (b.gradeIn > 0) ? `<span class="tag tag-grade">含留級+${b.gradeIn}</span>` : '';
-    let statusTag = '<span class="tag tag-ok">正常</span>';
-    if (b.status === 'cleared') statusTag = '<span class="tag" style="background:#e2e8f0;color:#475569;">已結清空舍</span>';
-    else if (b.light === 'red') statusTag = '<span class="tag tag-r">🚨 >3σ紅燈</span>';
-    else if (b.light === 'yellow') statusTag = '<span class="tag tag-y">⚠️ >1.5σ黃燈</span>';
+  let html = '';
+  enriched.forEach(({ b, todayDead, ageWk, wkTotalDead, cardClass, curAlive }) => {
+    const midBtn = b.stage === 'nursery'
+      ? `<button type="button" class="mini-btn" data-action="move-finisher" data-id="${b.id}">入肉</button>`
+      : `<button type="button" class="mini-btn" data-action="sell-pig" data-id="${b.id}">出售</button>`;
 
-    tbody += `
-      <tr class="${trClass}">
-        <td>${stgBadge}</td>
-        <td><strong>${b.barn}</strong>${gradeTag}</td>
-        <td>${b.birthDate || '-'}</td>
-        <td>${b.ageWk} 週</td>
-        <td>${b.initHead}</td>
-        <td>${b.gradeIn || 0}</td>
-        <td>${b.dead || 0}</td>
-        <td>${b.euth || 0}</td>
-        <td>${b.lost || 0}</td>
-        <td>${b.outHead || 0}</td>
-        <td><strong style="font-size:14px;">${b.alive}</strong></td>
-        <td>${b.wkPct.toFixed(2)}% <span style="color:#64748b;font-size:11px;">(${b.yPct}/${b.rPct})</span></td>
-        <td><strong style="color:${b.surv>=95?'#15803d':(b.surv>=90?'#b45309':'#dc2626')};">${b.surv.toFixed(1)}%</strong></td>
-        <td>${b.errPct.toFixed(2)}%</td>
-        <td>${statusTag}</td>
-        <td><button type="button" class="pill-btn" style="padding:3px 8px;font-size:12px;" data-edit-id="${b.id}">✏️校正</button></td>
-      </tr>
+    const engChip = isEngineerMode
+      ? `<button type="button" class="eng-edit-chip" data-action="eng-edit" data-id="${b.id}">🛠️ 改帳</button>`
+      : '';
+
+    const zeroCloseChip = (curAlive === 0 && todayDead === 0)
+      ? `<button type="button" class="zero-close-chip" data-action="close-zero-now" data-id="${b.id}">結清轉空舍</button>`
+      : '';
+
+    html += `
+      <div class="${cardClass}">
+        <div class="card-main">
+          <div class="barn-meta">
+            <div class="barn-title-row">
+              <span class="barn-name">${b.barn}</span>
+              <span style="font-size:12px;color:#64748b;">${ageWk}週</span>
+              <button type="button" class="matrix-chip" data-action="open-matrix" data-id="${b.id}">📊 週死汰</button>
+              ${engChip}
+              ${zeroCloseChip}
+            </div>
+            <div class="barn-sub">在養 ${curAlive} 頭 ｜ 本週死 ${wkTotalDead} 頭</div>
+          </div>
+          <div class="stepper">
+            <button type="button" class="step-btn" data-action="minus" data-id="${b.id}">−</button>
+            <input type="number" min="0" class="death-input" data-action="input-dead" data-id="${b.id}" value="${todayDead}">
+            <button type="button" class="step-btn plus" data-action="plus" data-id="${b.id}">＋</button>
+          </div>
+        </div>
+        <div class="card-foot">
+          <button type="button" class="mini-btn ${zeroConfirmed[b.id] ? 'zero-done' : ''}" data-action="zero-ok" data-id="${b.id}">0死</button>
+          ${midBtn}
+          <button type="button" class="mini-btn" data-action="move-grade" data-id="${b.id}">移棟</button>
+          <button type="button" class="mini-btn clear" data-action="open-clear" data-id="${b.id}">盤點結清</button>
+        </div>
+      </div>
     `;
   });
-  document.getElementById('adminTableBody').innerHTML = tbody || '<tr><td colspan="16" style="text-align:center;padding:24px;color:#64748b;">目前無符合篩選條件的棟舍資料</td></tr>';
+
+  if (enriched.length === 0) {
+    html = `<div style="text-align:center;padding:30px;color:#64748b;font-size:14px;">目前無在養棟舍，請點右上角「＋新入舍」</div>`;
+  }
+
+  listEl.innerHTML = html;
+  document.getElementById('checkProgressText').textContent = `已確認 ${confirmedCount} / ${enriched.length} 棟`;
 }
 
-function renderWeeklyMatrix() {
-  const wrap = document.getElementById('weeklyMatrixWrap');
-  const enriched = enrichAllBarns()
-    .filter(b => b.stage === weeklyStage && b.status === 'active')
+function renderFullWeeklyMatrix() {
+  const wrap = document.getElementById('fullWeeklyMatrixWrap');
+  const barns = getBarns()
+    .filter(b => b.stage === fullMatrixStage && b.status === 'active')
     .sort((a, b) => {
       const da = a.birthDate || '9999-12-31';
       const db = b.birthDate || '9999-12-31';
@@ -934,22 +1248,25 @@ function renderWeeklyMatrix() {
       return (a.inDate || '').localeCompare(b.inDate || '');
     });
 
-  const weeks = weeklyStage === 'nursery'
+  const weeks = fullMatrixStage === 'nursery'
     ? [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     : Array.from({ length: 23 }, (_, i) => i + 13);
 
   let thead = `<thead><tr>
     <th class="sticky-col">棟舍</th>
-    <th>入舍日期</th>
-    <th>出生日期</th>
+    <th>入舍</th>
+    <th>生日</th>
     <th>總數</th>
-    <th>存活數</th>
-    <th>存活率</th>
+    <th>在養</th>
+    <th>育成率</th>
     ${weeks.map(w => `<th>${w}周</th>`).join('')}
   </tr></thead>`;
 
   let tbody = '<tbody>';
-  enriched.forEach(b => {
+  barns.forEach(b => {
+    const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+    const alive = calcCurrentAlive(b);
+    const surv = calcSurvivalRate(b);
     const weekly = b.weekly || {};
     const wkKeys = Object.keys(weekly).map(Number).filter(n => !isNaN(n));
     const maxRecordedWk = wkKeys.length > 0 ? Math.max(...wkKeys) : -1;
@@ -961,7 +1278,7 @@ function renderWeeklyMatrix() {
         cells += `<td></td>`;
       } else {
         const deadNum = Number(val);
-        const ratePct = b.denom > 0 ? (deadNum / b.denom) * 100 : 0;
+        const ratePct = denom > 0 ? (deadNum / denom) * 100 : 0;
         const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, w);
 
         let cls = '';
@@ -970,10 +1287,10 @@ function renderWeeklyMatrix() {
         } else if (ratePct > rPct && deadNum > 0) {
           cls = 'cell-red';
         } else if (ratePct > yPct && deadNum > 0) {
-          cls = 'cell-yellow';
+          cls = 'cell-yel';
         }
 
-        const displayVal = matrixMode === 'count' ? deadNum : `${ratePct.toFixed(2)}%`;
+        const displayVal = fullMatrixMode === 'count' ? deadNum : `${ratePct.toFixed(2)}%`;
         cells += `<td class="${cls}">${displayVal}</td>`;
       }
     });
@@ -982,63 +1299,242 @@ function renderWeeklyMatrix() {
       <td class="sticky-col">${b.barn}</td>
       <td>${(b.inDate || '').slice(5)}</td>
       <td>${(b.birthDate || '').slice(5)}</td>
-      <td>${b.denom}</td>
-      <td>${b.alive}</td>
-      <td><strong>${b.surv.toFixed(1)}%</strong></td>
+      <td>${denom}</td>
+      <td>${alive}</td>
+      <td><strong>${surv.toFixed(1)}%</strong></td>
       ${cells}
     </tr>`;
   });
   tbody += '</tbody>';
-  wrap.innerHTML = `<table class="matrix-table">${thead}${tbody}</table>`;
-  window._matrixExportData = { enriched, weeks };
+  wrap.innerHTML = `<table class="full-matrix-table">${thead}${tbody}</table>`;
 }
 
-function renderLogs() {
-  const logs = loadJSON(STORAGE_KEYS.LOGS, []);
-  let html = '';
-  logs.forEach((ev, idx) => {
-    const isRed = String(ev.alertLevel||'').includes('紅燈');
-    const isYel = String(ev.alertLevel||'').includes('黃燈');
-    const undoableTypes = ['每日死汰', '出售', '入肉', '移棟', '盤點結清', '結清空舍', '新入舍'];
-    const canUndo = !ev.reverted && undoableTypes.includes(ev.type);
-    const opHtml = ev.reverted
-      ? '<span style="color:#94a3b8;font-size:12px;">已撤銷</span>'
-      : (canUndo ? `<button type="button" class="pill-btn" style="padding:2px 8px;font-size:11px;color:#dc2626;border-color:#fca5a5;" data-admin-undo="${idx}">↩️ 撤銷</button>` : '-');
+function openWeeklyMatrixModal(barnId) {
+  const b = getBarns().find(x => x.id === barnId);
+  if (!b) return;
+  const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+  const weekly = b.weekly || {};
+  const minWk = b.stage === 'nursery' ? 5 : 13;
+  const maxWk = b.stage === 'nursery' ? 16 : 35;
 
-    html += `
-      <tr class="${isRed?'row-red':(isYel?'row-yellow':'')}" style="${ev.reverted?'opacity:0.5;':''}">
-        <td>${ev.date || ''}</td>
-        <td>${ev.staff || ''}</td>
-        <td>${ev.stage || ''}</td>
-        <td><strong>${ev.barn || ''}</strong></td>
-        <td>${ev.type || ''}</td>
-        <td>${ev.deltaDead || 0}</td>
-        <td>${ev.moveCount || 0}</td>
-        <td>${ev.targetBarn || '-'}</td>
-        <td>${ev.wkRatePct || '-'}</td>
-        <td>${ev.alertLevel || '正常'}</td>
-        <td>${ev.remainAlive !== undefined ? ev.remainAlive : '-'}</td>
-        <td>${opHtml}</td>
+  const weeks = Object.keys(weekly).map(Number).filter(w => !isNaN(w)).sort((a, b) => a - b);
+  const startW = weeks.length > 0 ? Math.min(minWk, weeks[0]) : minWk;
+  const endW = weeks.length > 0 ? Math.max(weeks[weeks.length - 1], calcAgeWeek(b.birthDate, document.getElementById('reportDate').value, b.stage)) : maxWk;
+
+  let rowsHtml = '';
+  let sumDead = 0;
+  for (let w = startW; w <= endW; w++) {
+    const cnt = Number(weekly[String(w)] || 0);
+    sumDead += cnt;
+    const rate = denom > 0 ? ((cnt / denom) * 100) : 0;
+    const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, w);
+    let cellCls = '';
+    let statusTxt = '正常';
+    if (rate > rPct && cnt > 0) { cellCls = 'cell-red'; statusTxt = '超標(>3σ)'; }
+    else if (rate > yPct && cnt > 0) { cellCls = 'cell-yel'; statusTxt = '警戒(>1.5σ)'; }
+
+    rowsHtml += `
+      <tr class="${cellCls}">
+        <td>${w} 週</td>
+        <td>${cnt} 頭</td>
+        <td>${rate.toFixed(2)}%</td>
+        <td>${yPct.toFixed(2)}% / ${rPct.toFixed(2)}%</td>
+        <td>${statusTxt}</td>
       </tr>
     `;
-  });
-  document.getElementById('logsTableBody').innerHTML = html || '<tr><td colspan="12" style="text-align:center;padding:20px;color:#64748b;">尚無現場填報紀錄</td></tr>';
+  }
+
+  document.getElementById('matrixModalTitle').textContent = `${b.barn} 每週死汰矩陣`;
+  document.getElementById('matrixModalBody').innerHTML = `
+    <div class="balance-box">
+      <span>入舍＋轉入：${denom} 頭</span>
+      <span>累計死亡：${sumDead} 頭（育成率 ${calcSurvivalRate(b).toFixed(1)}%）</span>
+    </div>
+    <table class="matrix-table">
+      <thead>
+        <tr>
+          <th>週齡</th>
+          <th>週死汰</th>
+          <th>週死率</th>
+          <th>黃/紅燈門檻</th>
+          <th>狀態</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+  `;
+  document.getElementById('modalMatrix').classList.add('open');
 }
 
-async function adminUndoLog(logIdx) {
+async function pullFromCloud(silent = false) {
+  const gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
+  const dot = document.getElementById('syncDot');
+  if (!gasUrl) return;
+  if (!navigator.onLine) {
+    dot.className = 'sync-dot offline';
+    if (!silent) showToast('目前無網路，使用離線資料');
+    return;
+  }
+
+  const pendingQ = loadJSON(STORAGE_KEYS.QUEUE, []);
+  if (pendingQ.length > 0) {
+    await flushSyncQueue(true);
+  }
+
+  try {
+    const res = await fetch(gasUrl + '?t=' + Date.now());
+    const data = await res.json();
+    if (data.status === 'ok') {
+      if (Array.isArray(data.barns) && data.barns.length > 0) {
+        const localClearedIds = new Set(
+          getBarns().filter(b => b.status === 'cleared').map(b => b.id)
+        );
+        const mergedBarns = data.barns.map(cb =>
+          localClearedIds.has(cb.id) ? { ...cb, status: 'cleared' } : cb
+        );
+        setBarns(mergedBarns);
+      }
+      if (Array.isArray(data.logs) && data.logs.length > 0) {
+        saveJSON(STORAGE_KEYS.LOGS, data.logs);
+      }
+      if (data.config) {
+        if (Array.isArray(data.config.staff) && data.config.staff.length > 0) {
+          const mergedStaff = Array.from(new Set([...loadJSON(STORAGE_KEYS.STAFF, []), ...data.config.staff]));
+          saveJSON(STORAGE_KEYS.STAFF, mergedStaff);
+          renderStaffSelect();
+        }
+        if (data.config.nThresh && Object.keys(data.config.nThresh).length > 0) {
+          saveJSON(STORAGE_KEYS.N_THRESH, { ...DEFAULT_NURSERY_THRESHOLDS, ...data.config.nThresh });
+        }
+        if (data.config.fThresh && Object.keys(data.config.fThresh).length > 0) {
+          saveJSON(STORAGE_KEYS.F_THRESH, { ...DEFAULT_FINISHER_THRESHOLDS, ...data.config.fThresh });
+        }
+      }
+      dot.className = 'sync-dot online';
+      renderBarnCards();
+      if (!document.getElementById('tab-matrix').classList.contains('hidden')) renderFullWeeklyMatrix();
+      if (!document.getElementById('tab-records').classList.contains('hidden')) renderRecordsTab();
+      if (!document.getElementById('tab-board').classList.contains('hidden')) renderEmployeeBoard();
+      if (!silent) showToast('✔ 已從雲端同步最新棟舍與紀錄');
+    }
+  } catch (err) {
+    dot.className = 'sync-dot offline';
+    if (!silent) showToast('同步失敗，請確認網路或權限');
+  }
+}
+
+async function hardResetCacheAndPull() {
+  if (!navigator.onLine) {
+    showToast('目前無網路連線，無法重載試算表資料');
+    return;
+  }
+  const ok = confirm('確定要清除手機本地快取，並重新從 Google 試算表載入最新資料嗎？\n（已上傳至試算表的資料不會遺失）');
+  if (!ok) return;
+
+  localStorage.removeItem(STORAGE_KEYS.BARNS);
+  localStorage.removeItem(STORAGE_KEYS.LOGS);
+  localStorage.removeItem(STORAGE_KEYS.QUEUE);
+  dailyInputs = {};
+  zeroConfirmed = {};
+
+  const retryBtn = document.getElementById('btnRetrySync');
+  if (retryBtn) retryBtn.style.display = 'none';
+
+  showToast('正在重置快取並從試算表重載...');
+  await pullFromCloud(false);
+}
+
+// 規則 2：員工僅能撤銷「當天」異動，非當天紀錄鎖定由管理者端修正
+function renderRecordsTab() {
+  const logs = loadJSON(STORAGE_KEYS.LOGS, []);
+  const stgFilter = document.getElementById('recFilterStage').value;
+  const typeFilter = document.getElementById('recFilterType').value;
+  const barnSel = document.getElementById('recFilterBarn');
+  const curBarnVal = barnSel.value || 'ALL';
+  const todayStr = getLocalTodayStr();
+
+  const allBarns = Array.from(new Set(getBarns().map(b => b.barn))).sort((a, b) => a.localeCompare(b, 'zh-Hant', { numeric: true }));
+  barnSel.innerHTML = `<option value="ALL">全部棟舍</option>` + allBarns.map(bn => `<option value="${bn}" ${bn===curBarnVal?'selected':''}>${bn}</option>`).join('');
+
+  const filtered = logs.map((ev, origIdx) => ({ ev, origIdx })).filter(({ ev }) => {
+    if (stgFilter !== 'ALL' && ev.stage !== stgFilter) return false;
+    if (typeFilter !== 'ALL' && ev.type !== typeFilter) return false;
+    if (barnSel.value !== 'ALL' && ev.barn !== barnSel.value) return false;
+    return true;
+  });
+
+  const deadSum = filtered.reduce((s, { ev }) => s + (!ev.reverted ? (Number(ev.deltaDead) || 0) : 0), 0);
+  const sellSum = filtered.reduce((s, { ev }) => s + (!ev.reverted && ev.type === '出售' ? (Number(ev.moveCount) || 0) : 0), 0);
+  const toFinSum = filtered.reduce((s, { ev }) => s + (!ev.reverted && ev.type === '入肉' ? (Number(ev.moveCount) || 0) : 0), 0);
+
+  document.getElementById('recordsSummaryBar').innerHTML = `
+    共 ${filtered.length} 筆紀錄 ｜ 有效死汰合計：<strong>${deadSum}</strong> 頭<br>
+    肉豬出售合計：<strong style="color:#0f766e;">${sellSum}</strong> 頭 ｜ 保育入肉合計：<strong>${toFinSum}</strong> 頭
+  `;
+
+  let html = '';
+  const undoableTypes = ['每日死汰', '出售', '入肉', '移棟', '盤點結清', '結清空舍', '新入舍'];
+  filtered.forEach(({ ev, origIdx }) => {
+    const isRed = String(ev.alertLevel||'').includes('紅燈');
+    const isYel = String(ev.alertLevel||'').includes('黃燈');
+    const bg = isRed ? '#fef2f2' : (isYel ? '#fefce8' : '#fff');
+    const bd = isRed ? '#fca5a5' : (isYel ? '#fde047' : '#e2e8f0');
+    const mainVal = ev.type === '每日死汰'
+      ? `死亡 <strong>${ev.deltaDead || 0}</strong> 頭`
+      : `${ev.type} <strong>${ev.moveCount || ev.deltaDead || 0}</strong> 頭`;
+
+    const isToday = String(ev.date || '').slice(0, 10) === todayStr;
+    const isUndoableType = undoableTypes.includes(ev.type);
+
+    let actionBadgeHtml = '';
+    if (ev.reverted) {
+      actionBadgeHtml = `<div style="font-size:11px;color:#94a3b8;font-weight:700;margin-top:3px;">已撤銷</div>`;
+    } else if (isUndoableType && isToday) {
+      actionBadgeHtml = `<button type="button" class="matrix-chip" style="color:#be123c;border-color:#fecdd3;background:#fff1f2;margin-top:4px;" data-action="undo-log" data-logidx="${origIdx}">撤銷修改</button>`;
+    } else if (isUndoableType && !isToday) {
+      actionBadgeHtml = `<div style="font-size:10px;color:#94a3b8;margin-top:3px;">🔒 歷史紀錄(限管理者修正)</div>`;
+    }
+
+    html += `
+      <div style="background:${bg};border:1px solid ${bd};border-radius:9px;padding:9px 11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;${ev.reverted?'opacity:0.55;':''}">
+        <div>
+          <div style="font-weight:800;font-size:14px;">${ev.barn || ''} <span style="font-size:12px;color:#64748b;font-weight:600;">(${ev.stage || ''} · ${ev.date || ''})</span></div>
+          <div style="font-size:12px;color:#475569;margin-top:2px;">填報人：${ev.staff || '-'} ${ev.targetBarn ? '｜ 去向：' + ev.targetBarn : ''}</div>
+        </div>
+        <div style="text-align:right;white-space:nowrap;">
+          <div style="font-size:14px;color:#0f172a;">${mainVal}</div>
+          <div style="font-size:11px;color:#64748b;">剩餘 ${ev.remainAlive !== undefined ? ev.remainAlive : '-'} 頭</div>
+          ${actionBadgeHtml}
+        </div>
+      </div>
+    `;
+  });
+  document.getElementById('recordsCardList').innerHTML = html || '<div style="text-align:center;padding:30px;color:#64748b;font-size:14px;">尚無符合條件的死汰或異動紀錄</div>';
+}
+
+function undoLogEntry(logIdx) {
   const logs = loadJSON(STORAGE_KEYS.LOGS, []);
   const ev = logs[logIdx];
   if (!ev || ev.reverted) return;
-  if (!confirm(`確定要撤銷「${ev.date} ${ev.barn} ${ev.type}」並回補頭數嗎？`)) return;
 
+  if (String(ev.date || '').slice(0, 10) !== getLocalTodayStr()) {
+    showToast('非當天之歷史紀錄僅開放管理者端修改');
+    return;
+  }
+
+  const staff = document.getElementById('staffSelect').value || ev.staff || '現場人員';
   const barns = getBarns();
   const stageKey = ev.stage === '保育段' ? 'nursery' : 'finisher';
   const findCleared = ['盤點結清', '結清空舍'].includes(ev.type);
+
   const src = findCleared
     ? (barns.find(b => b.barn === ev.barn && b.stage === stageKey && b.status === 'cleared') || barns.find(b => b.barn === ev.barn && b.stage === stageKey))
     : (barns.find(b => b.barn === ev.barn && b.stage === stageKey && b.status === 'active') || barns.find(b => b.barn === ev.barn && b.stage === stageKey));
 
-  if (!src) { showToast('找不到對應棟舍資料'); return; }
+  if (!src) {
+    showToast('找不到對應棟舍資料，無法自動撤銷');
+    return;
+  }
 
   if (ev.type === '每日死汰') {
     const d = Number(ev.deltaDead || 0);
@@ -1048,15 +1544,20 @@ async function adminUndoLog(logIdx) {
       src.weekly[String(ev.ageWk)] = Math.max(0, (Number(src.weekly[String(ev.ageWk)]) || 0) - d);
     }
   } else if (ev.type === '出售') {
-    src.outHead = Math.max(0, (Number(src.outHead) || 0) - Number(ev.moveCount || 0));
+    const m = Number(ev.moveCount || 0);
+    src.outHead = Math.max(0, (Number(src.outHead) || 0) - m);
   } else if (ev.type === '入肉') {
     const m = Number(ev.moveCount || 0);
     src.outHead = Math.max(0, (Number(src.outHead) || 0) - m);
     const tgt = barns.find(b => b.barn === ev.targetBarn && b.stage === 'finisher' && b.status === 'active');
     if (tgt) {
       tgt.initHead = Math.max(0, (Number(tgt.initHead) || 0) - m);
-      if (ev.prevTargetBirthDate) tgt.birthDate = ev.prevTargetBirthDate;
-      if (calcCurrentAlive(tgt) === 0 && (Number(tgt.dead) || 0) === 0) tgt.status = 'cleared';
+      if (ev.prevTargetBirthDate) {
+        tgt.birthDate = ev.prevTargetBirthDate;
+      }
+      if (calcCurrentAlive(tgt) === 0 && (Number(tgt.dead) || 0) === 0) {
+        tgt.status = 'cleared';
+      }
     }
   } else if (ev.type === '移棟') {
     const m = Number(ev.moveCount || 0);
@@ -1064,12 +1565,19 @@ async function adminUndoLog(logIdx) {
     const tgt = barns.find(b => b.barn === ev.targetBarn && b.stage === stageKey && b.status === 'active');
     if (tgt) {
       tgt.gradeIn = Math.max(0, (Number(tgt.gradeIn) || 0) - m);
-      if (calcCurrentAlive(tgt) === 0 && (Number(tgt.initHead) || 0) === 0 && (Number(tgt.dead) || 0) === 0) tgt.status = 'cleared';
+      if (calcCurrentAlive(tgt) === 0 && (Number(tgt.initHead) || 0) === 0 && (Number(tgt.dead) || 0) === 0) {
+        tgt.status = 'cleared';
+      }
     }
   } else if (ev.type === '新入舍') {
     src.status = 'cleared';
     src.initHead = 0;
   } else if (ev.type === '盤點結清' || ev.type === '結清空舍') {
+    const alreadyReused = barns.some(b => b.barn === src.barn && b.stage === stageKey && b.status === 'active' && b.id !== src.id);
+    if (alreadyReused) {
+      showToast(`${src.barn} 已進新批次，無法直接還原舊批次`);
+      return;
+    }
     if (ev.clearDetail) {
       src.euth = Math.max(0, (Number(src.euth) || 0) - (Number(ev.clearDetail.e) || 0));
       src.lost = Math.max(0, (Number(src.lost) || 0) - (Number(ev.clearDetail.l) || 0));
@@ -1079,382 +1587,875 @@ async function adminUndoLog(logIdx) {
   }
 
   ev.reverted = true;
-  const undoEvt = {
+  saveJSON(STORAGE_KEYS.LOGS, logs);
+  setBarns(barns);
+
+  enqueueEvent({
     ts: new Date().toISOString(),
     date: getLocalTodayStr(),
-    staff: '管理者撤銷',
+    staff,
     stage: ev.stage,
     barn: ev.barn,
-    type: '管理者撤銷(' + ev.type + ')',
+    type: '撤銷修正(' + ev.type + ')',
     deltaDead: ev.type === '每日死汰' ? -Number(ev.deltaDead || 0) : 0,
     moveCount: ev.moveCount ? -Number(ev.moveCount) : 0,
     targetBarn: ev.targetBarn || '',
     remainAlive: calcCurrentAlive(src)
-  };
-  logs.unshift(undoEvt);
-  saveJSON(STORAGE_KEYS.LOGS, logs);
-  setBarns(barns);
+  });
 
-  renderLogs();
-  renderDetails();
-  renderOverview();
-  await pushAdminSync([undoEvt]);
-  showToast(`已撤銷並還原 ${ev.barn} 頭數，已同步至試算表`);
+  renderBarnCards();
+  renderRecordsTab();
+  showToast(`已撤銷並還原 ${ev.barn} 頭數`);
 }
 
-function renderAdminSettings() {
-  const staff = loadJSON(STORAGE_KEYS.STAFF, []);
-  const box = document.getElementById('adminStaffList');
-  box.innerHTML = staff.length === 0
-    ? '<span style="font-size:13px;color:#64748b;">目前尚無人員名單</span>'
-    : staff.map(s => `<span class="staff-chip">👷 ${s} <button type="button" data-del-staff="${s}">✕</button></span>`).join('');
-  document.getElementById('gasUrlInput').value = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
-  document.getElementById('adminPinInput').value = localStorage.getItem(STORAGE_KEYS.ENG_PIN) || '8888';
-}
+function renderEmployeeBoard() {
+  const reportDate = document.getElementById('reportDate').value;
+  const barns = getBarns().filter(b => b.stage === boardStage && b.status === 'active');
+  const logs = loadJSON(STORAGE_KEYS.LOGS, []);
 
-function copyLineSummary() {
-  const today = getLocalTodayStr();
-  const list = enrichAllBarns().filter(b => b.status === 'active');
-  const nList = list.filter(b => b.stage === 'nursery');
-  const fList = list.filter(b => b.stage === 'finisher');
+  let totalInit = 0, totalAlive = 0, totalLoss = 0, greenCount = 0;
+  const enriched = barns.map(b => {
+    const ageWk = b.manualAge ? Number(b.manualAge) : calcAgeWeek(b.birthDate, reportDate, b.stage);
+    const { yPct } = getSigmaThresholds(b.stage, b.barn, ageWk);
+    const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+    const wkDead = getWeekDeadBase(b, ageWk) + Number(dailyInputs[b.id] || 0);
+    const wkPct = denom > 0 ? (wkDead / denom) * 100 : 0;
 
-  const nAlive = nList.reduce((s,b)=>s+b.alive, 0);
-  const fAlive = fList.reduce((s,b)=>s+b.alive, 0);
-  const reds = list.filter(b => b.light === 'red');
-  const yellows = list.filter(b => b.light === 'yellow');
+    if (!(wkPct > yPct && wkDead > 0)) greenCount++;
 
-  let msg = `🐷【大峯牧場每日在養與死汰戰情快報】(${today})\n`;
-  msg += `━━━━━━━━━━━━━━━━\n`;
-  msg += `■ 保育段：${nList.length} 棟｜在養 ${nAlive.toLocaleString()} 頭\n`;
-  msg += `■ 肉豬段：${fList.length} 棟｜在養 ${fAlive.toLocaleString()} 頭\n`;
-  msg += `■ 全場在養合計：${(nAlive + fAlive).toLocaleString()} 頭\n`;
-  msg += `━━━━━━━━━━━━━━━━\n`;
-  if (reds.length > 0) {
-    msg += `🚨 嚴重異常 (>3σ 紅燈)：\n`;
-    reds.forEach(b => { msg += `  • ${b.barn} (${b.ageWk}週)：本週死汰 ${b.wkDead} 頭 (${b.wkPct.toFixed(2)}% > 閥值${b.rPct}%)\n`; });
-  }
-  if (yellows.length > 0) {
-    msg += `⚠️ 發病警戒 (>1.5σ 黃燈)：\n`;
-    yellows.forEach(b => { msg += `  • ${b.barn} (${b.ageWk}週)：本週死汰 ${b.wkDead} 頭 (${b.wkPct.toFixed(2)}% > 閥值${b.yPct}%)\n`; });
-  }
-  if (reds.length === 0 && yellows.length === 0) {
-    msg += `🟢 今日全場各棟死汰皆在 1.5σ 正常範圍內！`;
-  }
-  navigator.clipboard.writeText(msg).then(() => showToast('📋 已複製 LINE 戰情快報'));
-}
+    const surv = calcSurvivalRate(b);
+    const alive = calcCurrentAlive(b);
+    totalInit += denom;
+    totalAlive += alive;
+    totalLoss += ((Number(b.dead) || 0) + (Number(b.euth) || 0));
+    return { ...b, ageWk, surv, alive };
+  });
 
-async function pullFromCloud(silent = false) {
-  const url = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
-  if (!url) { if (!silent) showToast('請先在「5. 串接與設定」填入網址'); return; }
-  try {
-    const res = await fetch(url + '?t=' + Date.now());
-    const data = await res.json();
-    if (data.status === 'ok') {
-      if (Array.isArray(data.barns) && data.barns.length > 0) setBarns(data.barns);
-      if (Array.isArray(data.logs) && data.logs.length > 0) saveJSON(STORAGE_KEYS.LOGS, data.logs);
-      if (data.config && Array.isArray(data.config.staff) && data.config.staff.length > 0) {
-        const mergedStaff = Array.from(new Set([...loadJSON(STORAGE_KEYS.STAFF, []), ...data.config.staff]));
-        saveJSON(STORAGE_KEYS.STAFF, mergedStaff);
-      }
-      renderOverview();
-      renderDetails();
-      renderWeeklyMatrix();
-      renderLogs();
-      if (!silent) showToast('☁️ 已同步最新雲端資料');
-    } else if (!silent) {
-      showToast('雲端尚無資料，可先推播目前在養基準');
-    }
-  } catch (e) {
-    if (!silent) showToast('同步失敗，請確認權限設定');
-  }
-}
+  const totalSold = logs
+    .filter(ev => !ev.reverted && ev.type === '出售')
+    .reduce((s, ev) => s + (Number(ev.moveCount) || 0), 0);
 
-async function hardResetCacheAndPull() {
-  if (!confirm('確定要清除本地快取，並重新從 Google 試算表載入最新資料嗎？')) return;
-  localStorage.removeItem(STORAGE_KEYS.BARNS);
-  localStorage.removeItem(STORAGE_KEYS.LOGS);
-  localStorage.removeItem(STORAGE_KEYS.QUEUE);
-  showToast('正在重置快取並重載...');
-  await pullFromCloud(false);
-}
+  const avgSurv = totalInit > 0 ? (((totalInit - totalLoss) / totalInit) * 100).toFixed(1) : '100.0';
+  document.getElementById('empKpiGrid').innerHTML = `
+    <div class="kpi-box">
+      <div class="kpi-label">目前在養頭數</div>
+      <div class="kpi-val">${totalAlive.toLocaleString()} <span style="font-size:12px;">頭</span></div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">平均育成率</div>
+      <div class="kpi-val" style="color:#0f766e;">${avgSurv}%</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">正常達標棟數</div>
+      <div class="kpi-val">${greenCount} / ${barns.length}</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-label">累計出售頭數</div>
+      <div class="kpi-val">${totalSold.toLocaleString()} <span style="font-size:12px;">頭</span></div>
+    </div>
+  `;
 
-function exportCsv(filename, rows) {
-  const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-}
-
-document.addEventListener('click', async (e) => {
-  const t = e.target.closest('button');
-  if (!t) return;
-
-  if (t.dataset.tab) {
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-    t.classList.add('active');
-    ['overview','details','weekly','logs','settings'].forEach(k => {
-      document.getElementById('tab-' + k).classList.toggle('hidden', t.dataset.tab !== k);
-    });
-    if (t.dataset.tab === 'overview') renderOverview();
-    if (t.dataset.tab === 'details') renderDetails();
-    if (t.dataset.tab === 'weekly') renderWeeklyMatrix();
-    if (t.dataset.tab === 'logs') renderLogs();
-    if (t.dataset.tab === 'settings') renderAdminSettings();
-    return;
-  }
-
-  if (t.dataset.filter) {
-    document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
-    t.classList.add('active');
-    currentFilter = t.dataset.filter;
-    renderDetails();
-    return;
-  }
-
-  if (t.dataset.wstage) {
-    document.querySelectorAll('[data-wstage]').forEach(b => b.classList.remove('active'));
-    t.classList.add('active');
-    weeklyStage = t.dataset.wstage;
-    renderWeeklyMatrix();
-    return;
-  }
-
-  if (t.id === 'btnToggleMatrixMode') {
-    matrixMode = matrixMode === 'count' ? 'rate' : 'count';
-    t.textContent = matrixMode === 'count'
-      ? '🔄 目前顯示：死亡頭數（點此切換為死亡率 %）'
-      : '🔄 目前顯示：死亡率 %（點此切換為死亡頭數）';
-    renderWeeklyMatrix();
-    return;
-  }
-
-  if (t.id === 'btnCopyLineReport') { copyLineSummary(); return; }
-  if (t.id === 'btnPullCloud1' || t.id === 'btnPullCloud2') { pullFromCloud(false); return; }
-  if (t.id === 'btnHardReset1' || t.id === 'btnHardReset2') { hardResetCacheAndPull(); return; }
-
-  if (t.dataset.adminUndo !== undefined) {
-    adminUndoLog(Number(t.dataset.adminUndo));
-    return;
-  }
-
-  if (t.id === 'btnExportCsv') {
-    const list = enrichAllBarns();
-    const rows = [['階段','棟舍','狀態','週齡','總入舍','留級移入','累計死亡','安樂死','遺失盤差','轉出或出售','目前在養','本週死汰率','育成率','盤點誤差率']];
-    list.forEach(b => rows.push([
-      b.stage==='nursery'?'保育段':'肉豬段', b.barn, b.status==='active'?'在養':'已結清空舍', b.ageWk,
-      b.initHead, b.gradeIn||0, b.dead||0, b.euth||0, b.lost||0, b.outHead||0, b.alive,
-      b.wkPct.toFixed(2)+'%', b.surv.toFixed(2)+'%', b.errPct.toFixed(2)+'%'
-    ]));
-    exportCsv(`各棟舍狀況明細_${getLocalTodayStr()}.csv`, rows);
-    return;
-  }
-
-  if (t.id === 'btnExportMatrixCsv') {
-    const { enriched, weeks } = window._matrixExportData || { enriched: [], weeks: [] };
-    const rows = [['棟舍','入舍日期','出生日期','總數','存活數','存活率', ...weeks.map(w => `${w}周`)]];
-    enriched.forEach(b => {
-      const weekly = b.weekly || {};
-      const vals = weeks.map(w => {
-        const v = weekly[String(w)];
-        if (v === undefined || v === null || v === '') return '';
-        return matrixMode === 'count' ? v : (b.denom > 0 ? ((Number(v)/b.denom)*100).toFixed(2)+'%' : '0%');
-      });
-      rows.push([b.barn, b.inDate, b.birthDate, b.denom, b.alive, b.surv.toFixed(1)+'%', ...vals]);
-    });
-    exportCsv(`每週死汰矩陣_${weeklyStage==='nursery'?'保育':'肉豬'}_${getLocalTodayStr()}.csv`, rows);
-    return;
-  }
-
-  if (t.id === 'btnExportLogsCsv') {
-    const logs = loadJSON(STORAGE_KEYS.LOGS, []);
-    const rows = [['填報日期','填報人員','階段','棟舍','異動類型','死亡安樂死數','移轉出售入舍數','目標去向','本週死汰率','預警燈號','剩餘在養']];
-    logs.forEach(ev => rows.push([ev.date, ev.staff, ev.stage, ev.barn, ev.type, ev.deltaDead||0, ev.moveCount||0, ev.targetBarn||'', ev.wkRatePct||'', ev.alertLevel||'', ev.remainAlive??'']));
-    exportCsv(`異動流水帳_${getLocalTodayStr()}.csv`, rows);
-    return;
-  }
-
-  if (t.id === 'btnAdminAddStaff') {
-    const name = document.getElementById('adminNewStaff').value.trim();
-    if (!name) return;
-    const list = loadJSON(STORAGE_KEYS.STAFF, []);
-    if (!list.includes(name)) list.push(name);
-    saveJSON(STORAGE_KEYS.STAFF, list);
-    document.getElementById('adminNewStaff').value = '';
-    renderAdminSettings();
-    showToast('已新增人員：' + name);
-    return;
-  }
-
-  if (t.dataset.delStaff) {
-    const name = t.dataset.delStaff;
-    const list = loadJSON(STORAGE_KEYS.STAFF, []).filter(x => x !== name);
-    saveJSON(STORAGE_KEYS.STAFF, list);
-    renderAdminSettings();
-    showToast('已移除人員：' + name);
-    return;
-  }
-
-  if (t.id === 'btnSavePin') {
-    const pin = document.getElementById('adminPinInput').value.trim() || '8888';
-    localStorage.setItem(STORAGE_KEYS.ENG_PIN, pin);
-    showToast('已儲存工程模式 PIN 碼');
-    return;
-  }
-
-  if (t.id === 'btnSaveGasUrl') {
-    localStorage.setItem(STORAGE_KEYS.GAS_URL, document.getElementById('gasUrlInput').value.trim());
-    showToast('已儲存串接網址');
-    return;
-  }
-
-  if (t.id === 'btnPushSnapshotNow') {
-    const ok = await pushAdminSync([{
-      ts: new Date().toISOString(),
-      date: getLocalTodayStr(),
-      staff: '管理者初始化',
-      stage: '全場',
-      barn: 'ALL',
-      type: '基準快照寫入',
-      alertLevel: '正常'
-    }]);
-    showToast(ok ? '⬆️ 已將目前在養基準寫入 Google 試算表' : '寫入失敗，請檢查網路與權限');
-    return;
-  }
-
-  if (t.id === 'btnResetAll') {
-    if (confirm('確定恢復為原始 Excel 初始在養數據，並覆蓋寫入 Google 試算表嗎？')) {
-      setBarns(INITIAL_BARNS);
-      saveJSON(STORAGE_KEYS.LOGS, []);
-      saveJSON(STORAGE_KEYS.QUEUE, []);
-      renderOverview();
-      renderDetails();
-      renderWeeklyMatrix();
-      await pushAdminSync([{
-        ts: new Date().toISOString(),
-        date: getLocalTodayStr(),
-        staff: '管理者重置',
-        stage: '全場',
-        barn: 'ALL',
-        type: '系統重置為初始基準',
-        alertLevel: '正常'
-      }]);
-      showToast('已恢復初始數據並同步至試算表');
-    }
-    return;
-  }
-
-  if (t.dataset.editId) {
-    const b = getBarns().find(x => x.id === t.dataset.editId);
-    if (!b) return;
-    const minWk = b.stage === 'nursery' ? 5 : 13;
-    const maxWk = b.stage === 'nursery' ? 16 : 35;
-    const weekly = b.weekly || {};
-    let wkCellsHtml = '';
-    for (let w = minWk; w <= maxWk; w++) {
-      const val = weekly[String(w)] !== undefined ? weekly[String(w)] : '';
-      wkCellsHtml += `<div class="wk-cell"><span>${w}週</span><input type="number" min="0" class="adm-wk-input" data-wk="${w}" value="${val}"></div>`;
-    }
-
-    document.getElementById('editBarnTitle').textContent = `校正 ${b.barn} 參數與週死汰`;
-    document.getElementById('editBarnBody').innerHTML = `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-        <div><label style="font-size:12px;font-weight:700;">入舍日期</label><input type="date" id="edInDate" value="${b.inDate || ''}" style="width:100%;"></div>
-        <div><label style="font-size:12px;font-weight:700;">出生日期</label><input type="date" id="edBirthDate" value="${b.birthDate || ''}" style="width:100%;"></div>
-        <div><label style="font-size:12px;font-weight:700;">總入舍頭數</label><input type="number" id="edInit" value="${b.initHead}" style="width:100%;"></div>
-        <div><label style="font-size:12px;font-weight:700;">留級移入頭數</label><input type="number" id="edGrade" value="${b.gradeIn||0}" style="width:100%;"></div>
-        <div><label style="font-size:12px;font-weight:700;">累計死亡頭數</label><input type="number" id="edDead" value="${b.dead||0}" style="width:100%;"></div>
-        <div><label style="font-size:12px;font-weight:700;">安樂死頭數</label><input type="number" id="edEuth" value="${b.euth||0}" style="width:100%;"></div>
-        <div><label style="font-size:12px;font-weight:700;">遺失盤差頭數</label><input type="number" id="edLost" value="${b.lost||0}" style="width:100%;"></div>
-        <div><label style="font-size:12px;font-weight:700;">轉出/出售頭數</label><input type="number" id="edOut" value="${b.outHead||0}" style="width:100%;"></div>
-        <div style="grid-column:span 2;"><label style="font-size:12px;font-weight:700;">狀態</label>
-          <select id="edStatus" style="width:100%;">
-            <option value="active" ${b.status==='active'?'selected':''}>在養中 (active)</option>
-            <option value="cleared" ${b.status==='cleared'?'selected':''}>已結清空舍 (cleared)</option>
-          </select>
+  enriched.sort((a, b) => b.surv - a.surv);
+  let rankHtml = '';
+  enriched.forEach((b, idx) => {
+    const barColor = b.surv >= 95 ? '#16a34a' : (b.surv >= 90 ? '#eab308' : '#dc2626');
+    rankHtml += `
+      <div class="rank-card">
+        <div style="flex:1;padding-right:12px;">
+          <div style="font-weight:800;font-size:15px;">#${idx + 1} ${b.barn} <span style="font-size:12px;color:#64748b;font-weight:500;">(${b.ageWk}週)</span></div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">在養 ${b.alive} 頭</div>
+          <div class="prog-track"><div class="prog-fill" style="width:${Math.min(100, b.surv)}%;background:${barColor};"></div></div>
         </div>
-      </div>
-      <div style="font-size:12px;font-weight:700;display:flex;justify-content:space-between;align-items:center;">
-        <span>各週齡死汰矩陣調整</span>
-        <label style="font-weight:600;color:#0f766e;"><input type="checkbox" id="admSyncDeadSum" checked> 依各週加總重算累計死亡</label>
-      </div>
-      <div class="wk-grid">${wkCellsHtml}</div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" class="btn btn-teal" style="flex:1;" data-save-edit="${b.id}">💾 儲存並同步試算表</button>
-        <button type="button" class="btn btn-slate" onclick="document.getElementById('modalEditBarn').classList.remove('open')">取消</button>
+        <div style="text-align:right;font-size:18px;font-weight:800;color:${barColor};">${b.surv.toFixed(1)}%</div>
       </div>
     `;
-    document.getElementById('modalEditBarn').classList.add('open');
+  });
+  document.getElementById('empRankList').innerHTML = rankHtml;
+}
+
+function openMoveModal(type, barnId) {
+  const barns = getBarns();
+  const src = barns.find(x => x.id === barnId);
+  if (!src) return;
+  const curAlive = Math.max(0, calcCurrentAlive(src) - Number(dailyInputs[src.id] || 0));
+  const titleEl = document.getElementById('moveModalTitle');
+  const bodyEl = document.getElementById('moveModalBody');
+
+  if (type === 'move-grade') {
+    const sameStageBarns = barns
+      .filter(x => x.stage === src.stage && x.status === 'active' && x.id !== src.id)
+      .sort((a, b) => a.barn.localeCompare(b.barn, 'zh-Hant', { numeric: true }));
+    const emptyBarns = getAvailableEmptyBarns(src.stage, barns);
+
+    const activeOpts = sameStageBarns.map(x => `<option value="ACTIVE:${x.id}">${x.barn} (在養 ${calcCurrentAlive(x)} 頭)</option>`).join('');
+    const emptyOpts = emptyBarns.map(item => `<option value="EMPTY:${item.name}">${item.name} (${item.wasCleared ? '已結清空舍' : '空舍新入'})</option>`).join('');
+
+    titleEl.textContent = `${src.barn} 移棟 / 分散`;
+    bodyEl.innerHTML = `
+      <div class="balance-box"><span>目前在養：</span><span>${curAlive} 頭</span></div>
+      <div class="form-group"><label>移出頭數</label><input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入頭數"></div>
+      <div class="form-group">
+        <label>目標棟舍（可選在養棟或空舍）</label>
+        <select id="mvTarget" onchange="document.getElementById('customGradeBarnWrap').classList.toggle('hidden', this.value!=='__CUSTOM_EMPTY__')">
+          <optgroup label="── 現有在養棟舍 ──">${activeOpts}</optgroup>
+          <optgroup label="── 空舍直接移入 ──">${emptyOpts}<option value="__CUSTOM_EMPTY__">＋ 手動輸入其他空舍...</option></optgroup>
+        </select>
+      </div>
+      <div class="form-group hidden" id="customGradeBarnWrap"><label>新空舍編號</label><input type="text" id="mvCustomGradeName" placeholder="例如：7-4A 或 29棟"></div>
+      <button type="button" class="submit-btn" style="width:100%;" data-action="confirm-move" data-mtype="grade" data-id="${src.id}">確認移棟</button>
+    `;
+  } else if (type === 'move-finisher') {
+    const finBarns = barns
+      .filter(x => x.stage === 'finisher' && x.status === 'active')
+      .sort((a, b) => a.barn.localeCompare(b.barn, 'zh-Hant', { numeric: true }));
+    const emptyFins = getAvailableEmptyBarns('finisher', barns);
+
+    const activeOpts = finBarns.map(x => `<option value="ACTIVE:${x.id}">${x.barn} (在養 ${calcCurrentAlive(x)} 頭，生日 ${x.birthDate || '-'})</option>`).join('');
+    const emptyOpts = emptyFins.map(item => `<option value="EMPTY:${item.name}">${item.name} (${item.wasCleared ? '已結清空舍' : '空舍新入'})</option>`).join('');
+
+    titleEl.textContent = `${src.barn} 入肉豬（分批自動加權算週齡）`;
+    bodyEl.innerHTML = `
+      <div class="balance-box"><span>目前在養：</span><span>${curAlive} 頭（生日 ${src.birthDate || '-'}）</span></div>
+      <div class="form-group"><label>入肉頭數</label><input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入頭數"></div>
+      <div class="form-group">
+        <label>目標肉豬棟舍（併入在養棟將依頭數加權平均週齡）</label>
+        <select id="mvTarget" onchange="document.getElementById('newFinNameWrap').classList.toggle('hidden', this.value!=='__NEW_FIN__')">
+          <optgroup label="── 現有在養肉豬棟 ──">${activeOpts}</optgroup>
+          <optgroup label="── 肉豬空舍 ──">${emptyOpts}<option value="__NEW_FIN__">＋ 手動輸入其他肉豬棟...</option></optgroup>
+        </select>
+      </div>
+      <div class="form-group hidden" id="newFinNameWrap"><label>新肉豬棟舍編號</label><input type="text" id="mvNewFinName" placeholder="例如：29棟"></div>
+      <button type="button" class="submit-btn" style="width:100%;" data-action="confirm-move" data-mtype="finisher" data-id="${src.id}">確認入肉</button>
+    `;
+  } else if (type === 'sell-pig') {
+    titleEl.textContent = `${src.barn} 肉豬出售`;
+    bodyEl.innerHTML = `
+      <div class="balance-box"><span>目前在養：</span><span>${curAlive} 頭</span></div>
+      <div class="form-group"><label>出售頭數</label><input type="number" id="mvCount" min="1" max="${curAlive}" placeholder="輸入頭數"></div>
+      <button type="button" class="submit-btn" style="width:100%;" data-action="confirm-move" data-mtype="sell" data-id="${src.id}">確認出售</button>
+    `;
+  }
+  document.getElementById('modalMove').classList.add('open');
+}
+
+// 規則 1（情境 B）：盤點結清僅限填寫「安樂死」與「遺失盤差」補平零頭，不允許從此處直接轉走豬隻
+function openClearModal(barnId) {
+  const barns = getBarns();
+  const src = barns.find(x => x.id === barnId);
+  if (!src) return;
+  if (Number(dailyInputs[src.id] || 0) > 0) {
+    showToast('此棟尚有未儲存的今日死亡頭數，請先按「儲存今日異動」');
+    return;
+  }
+  const rem = calcCurrentAlive(src);
+
+  document.getElementById('clearModalTitle').textContent = `${src.barn} 盤點結清歸零`;
+  document.getElementById('clearModalBody').innerHTML = `
+    <div class="balance-box">
+      <span>帳面剩餘：${rem} 頭</span>
+      <span id="clrUnassigned" style="color:#dc2626;">未清點差額：${rem} 頭</span>
+    </div>
+    <p style="font-size:12px;color:#475569;margin:0 0 10px 0;line-height:1.45;">
+      ※ 正常轉出請先透過「${src.stage === 'nursery' ? '入肉' : '出售'}」或「移棟」清點。若現場豬隻已全數清空，請將最後零頭如實登錄為<strong>安樂死</strong>或<strong>遺失盤差</strong>以歸零結案：
+    </p>
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;"><label>安樂死頭數</label><input type="number" id="clrEuth" min="0" value="0" oninput="updateClearBalance(${rem})"></div>
+      <div class="form-group" style="flex:1;"><label>遺失盤差頭數</label><input type="number" id="clrLost" min="0" value="${rem}" oninput="updateClearBalance(${rem})"></div>
+    </div>
+    <button type="button" id="btnConfirmClear" class="submit-btn" style="width:100%;background:#be123c;" data-action="confirm-clear" data-id="${src.id}">
+      確認盤點歸零（結清轉空舍）
+    </button>
+  `;
+  updateClearBalance(rem);
+  document.getElementById('modalClear').classList.add('open');
+}
+
+window.updateClearBalance = function(rem) {
+  const e = Number(document.getElementById('clrEuth')?.value || 0);
+  const l = Number(document.getElementById('clrLost')?.value || 0);
+  const diff = rem - (e + l);
+  const el = document.getElementById('clrUnassigned');
+  const btn = document.getElementById('btnConfirmClear');
+  if (!el || !btn) return;
+  el.textContent = `未清點差額：${diff} 頭`;
+  if (diff === 0 && e >= 0 && l >= 0) {
+    el.style.color = '#16a34a';
+    btn.disabled = false;
+    btn.style.background = '#be123c';
+    btn.textContent = '確認盤點歸零（結清轉空舍）';
+  } else {
+    el.style.color = '#dc2626';
+    btn.disabled = true;
+    btn.style.background = '#94a3b8';
+    btn.textContent = diff > 0 ? `尚有 ${diff} 頭未清點` : `超出 ${Math.abs(diff)} 頭`;
+  }
+};
+
+// 規則 4：工程校正模式開啟單棟全參數與逐週死汰編輯視窗
+function openEngineerEditModal(barnId) {
+  const b = getBarns().find(x => x.id === barnId);
+  if (!b) return;
+  const minWk = b.stage === 'nursery' ? 5 : 13;
+  const maxWk = b.stage === 'nursery' ? 16 : 35;
+  const weekly = b.weekly || {};
+
+  let wkCellsHtml = '';
+  for (let w = minWk; w <= maxWk; w++) {
+    const val = weekly[String(w)] !== undefined ? weekly[String(w)] : '';
+    wkCellsHtml += `
+      <div class="wk-edit-cell">
+        <span>${w}週</span>
+        <input type="number" min="0" class="eng-wk-input" data-wk="${w}" value="${val}">
+      </div>
+    `;
+  }
+
+  document.getElementById('engEditTitle').textContent = `🛠️ 工程校正：${b.barn}`;
+  document.getElementById('engEditBody').innerHTML = `
+    <div class="balance-box" id="engPreviewBox">
+      <span>試算在養：${calcCurrentAlive(b)} 頭</span>
+      <span>育成率：${calcSurvivalRate(b).toFixed(1)}%</span>
+    </div>
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;"><label>入舍日期</label><input type="date" id="engInDate" value="${b.inDate || ''}"></div>
+      <div class="form-group" style="flex:1;"><label>出生日期</label><input type="date" id="engBirthDate" value="${b.birthDate || ''}"></div>
+    </div>
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;"><label>總入舍頭數</label><input type="number" id="engInit" min="0" value="${b.initHead || 0}" oninput="updateEngPreview()"></div>
+      <div class="form-group" style="flex:1;"><label>留級移入頭數</label><input type="number" id="engGrade" min="0" value="${b.gradeIn || 0}" oninput="updateEngPreview()"></div>
+    </div>
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;"><label>累計死亡頭數</label><input type="number" id="engDead" min="0" value="${b.dead || 0}" oninput="updateEngPreview()"></div>
+      <div class="form-group" style="flex:1;"><label>安樂死頭數</label><input type="number" id="engEuth" min="0" value="${b.euth || 0}" oninput="updateEngPreview()"></div>
+    </div>
+    <div class="row-flex">
+      <div class="form-group" style="flex:1;"><label>遺失盤差頭數</label><input type="number" id="engLost" min="0" value="${b.lost || 0}" oninput="updateEngPreview()"></div>
+      <div class="form-group" style="flex:1;"><label>轉出/出售頭數</label><input type="number" id="engOut" min="0" value="${b.outHead || 0}" oninput="updateEngPreview()"></div>
+    </div>
+    <div class="form-group">
+      <label>棟舍批次狀態</label>
+      <select id="engStatus">
+        <option value="active" ${b.status === 'active' ? 'selected' : ''}>在養中 (active)</option>
+        <option value="cleared" ${b.status === 'cleared' ? 'selected' : ''}>已結清空舍 (cleared)</option>
+      </select>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:#334155;margin-top:6px;display:flex;justify-content:space-between;align-items:center;">
+      <span>各週齡死汰頭數調整：</span>
+      <label style="font-weight:600;color:#0f766e;"><input type="checkbox" id="engSyncDeadSum" checked onchange="updateEngPreview()"> 依各週加總重算累計死亡</label>
+    </div>
+    <div class="wk-edit-grid">${wkCellsHtml}</div>
+    <button type="button" class="submit-btn" style="width:100%;background:#ea580c;" data-action="save-eng-edit" data-id="${b.id}">💾 儲存校正並覆蓋試算表</button>
+  `;
+  document.getElementById('modalEngEdit').classList.add('open');
+}
+
+window.updateEngPreview = function() {
+  const initH = Number(document.getElementById('engInit')?.value || 0);
+  const gradeH = Number(document.getElementById('engGrade')?.value || 0);
+  const euthH = Number(document.getElementById('engEuth')?.value || 0);
+  const lostH = Number(document.getElementById('engLost')?.value || 0);
+  const outH = Number(document.getElementById('engOut')?.value || 0);
+  const syncSum = document.getElementById('engSyncDeadSum')?.checked;
+
+  let deadH = Number(document.getElementById('engDead')?.value || 0);
+  if (syncSum) {
+    let wkSum = 0;
+    document.querySelectorAll('.eng-wk-input').forEach(inp => {
+      if (inp.value !== '') wkSum += Math.max(0, Math.floor(Number(inp.value)));
+    });
+    deadH = wkSum;
+    const deadInp = document.getElementById('engDead');
+    if (deadInp) deadInp.value = wkSum;
+  }
+
+  const denom = initH + gradeH;
+  const alive = Math.max(0, denom - deadH - euthH - lostH - outH);
+  const surv = denom > 0 ? Math.max(0, ((denom - deadH - euthH) / denom) * 100) : 100;
+  const box = document.getElementById('engPreviewBox');
+  if (box) {
+    box.innerHTML = `<span>試算在養：<strong>${alive} 頭</strong></span><span>育成率：<strong>${surv.toFixed(1)}%</strong></span>`;
+  }
+};
+
+function enqueueEvent(evt) {
+  const q = loadJSON(STORAGE_KEYS.QUEUE, []);
+  q.push(evt);
+  saveJSON(STORAGE_KEYS.QUEUE, q);
+  const logs = loadJSON(STORAGE_KEYS.LOGS, []);
+  logs.unshift(evt);
+  saveJSON(STORAGE_KEYS.LOGS, logs.slice(0, 800));
+  flushSyncQueue(true);
+}
+
+async function flushSyncQueue(silent = false) {
+  if (isSyncingQueue) return;
+  const q = loadJSON(STORAGE_KEYS.QUEUE, []);
+  const gasUrl = localStorage.getItem(STORAGE_KEYS.GAS_URL) || DEFAULT_GAS_URL;
+  const dot = document.getElementById('syncDot');
+  const retryBtn = document.getElementById('btnRetrySync');
+  const qCountEl = document.getElementById('queueCount');
+
+  if (qCountEl) qCountEl.textContent = q.length;
+  if (q.length > 0 && retryBtn) retryBtn.style.display = 'block';
+  else if (retryBtn) retryBtn.style.display = 'none';
+
+  if (!gasUrl) {
+    dot.className = 'sync-dot';
+    if (!silent) showToast('未設定雲端網址');
+    return;
+  }
+  if (q.length === 0) {
+    dot.className = 'sync-dot online';
+    if (!silent) showToast('目前無待重傳資料，已全數同步');
+    return;
+  }
+  if (!navigator.onLine) {
+    dot.className = 'sync-dot offline';
+    if (!silent) showToast('目前無網路連線，無法重傳');
     return;
   }
 
-  if (t.dataset.saveEdit) {
-    const barns = getBarns();
-    const b = barns.find(x => x.id === t.dataset.saveEdit);
-    if (b) {
-      const oldAlive = calcCurrentAlive(b);
-      b.inDate = document.getElementById('edInDate').value || b.inDate;
-      b.birthDate = document.getElementById('edBirthDate').value || b.birthDate;
-      b.initHead = Number(document.getElementById('edInit').value || 0);
-      b.gradeIn = Number(document.getElementById('edGrade').value || 0);
-      b.euth = Number(document.getElementById('edEuth').value || 0);
-      b.lost = Number(document.getElementById('edLost').value || 0);
-      b.outHead = Number(document.getElementById('edOut').value || 0);
-      b.status = document.getElementById('edStatus').value;
+  isSyncingQueue = true;
+  if (retryBtn) {
+    retryBtn.disabled = true;
+    retryBtn.textContent = '重傳中...';
+  }
 
-      const newWeekly = {};
-      let wkSum = 0;
-      document.querySelectorAll('.adm-wk-input').forEach(inp => {
-        const w = inp.dataset.wk;
-        if (inp.value !== '') {
-          const v = Math.max(0, Math.floor(Number(inp.value)));
-          newWeekly[w] = v;
-          wkSum += v;
-        }
-      });
-      b.weekly = newWeekly;
-      const syncSum = document.getElementById('admSyncDeadSum').checked;
-      b.dead = syncSum ? wkSum : Number(document.getElementById('edDead').value || 0);
-
-      const ageWk = calcAgeWeek(b.birthDate, getLocalTodayStr(), b.stage);
-      b.wkDeadBase = getWeekDeadBase(b, ageWk);
-      const newAlive = calcCurrentAlive(b);
-
-      setBarns(barns);
-      document.getElementById('modalEditBarn').classList.remove('open');
-      renderDetails();
-      renderOverview();
-      renderWeeklyMatrix();
-
-      const ok = await pushAdminSync([{
-        ts: new Date().toISOString(),
-        date: getLocalTodayStr(),
-        staff: '管理者校正',
-        stage: b.stage === 'nursery' ? '保育段' : '肉豬段',
-        barn: b.barn,
-        type: '管理者參數校正',
-        deltaDead: 0,
-        moveCount: newAlive - oldAlive,
-        targetBarn: `在養 ${oldAlive}→${newAlive}`,
-        remainAlive: newAlive,
-        survRate: calcSurvivalRate(b).toFixed(2) + '%',
-        alertLevel: '正常'
-      }]);
-      showToast(ok ? '已更新棟舍參數並同步至試算表' : '已更新本地參數（雲端同步失敗）');
+  const batchCount = q.length;
+  try {
+    await fetch(gasUrl, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'syncBatch', events: q, barnsSnapshot: getBarns() })
+    });
+    saveJSON(STORAGE_KEYS.QUEUE, []);
+    if (retryBtn) {
+      retryBtn.style.display = 'none';
+      retryBtn.disabled = false;
+      retryBtn.innerHTML = '重傳 (<span id="queueCount">0</span>)';
     }
+    dot.className = 'sync-dot online';
+    if (!silent) showToast(`✔ 已成功重傳 ${batchCount} 筆資料至雲端`);
+  } catch (err) {
+    dot.className = 'sync-dot offline';
+    if (retryBtn) {
+      retryBtn.disabled = false;
+      retryBtn.innerHTML = `重傳 (<span id="queueCount">${q.length}</span>)`;
+    }
+    if (!silent) showToast('重傳失敗，請檢查網路狀態');
+  } finally {
+    isSyncingQueue = false;
+  }
+}
+
+// 隱藏式 5 連點觸發 PIN 碼鎖
+document.getElementById('brandSecretTrigger').addEventListener('click', () => {
+  secretTapCount++;
+  clearTimeout(secretTapTimer);
+  secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 1800);
+  if (secretTapCount >= 5) {
+    secretTapCount = 0;
+    if (isEngineerMode) {
+      showToast('目前已處於工程校正模式');
+      return;
+    }
+    document.getElementById('engPinInput').value = '';
+    document.getElementById('modalPin').classList.add('open');
+    setTimeout(() => document.getElementById('engPinInput').focus(), 100);
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.classList.contains('eng-wk-input')) {
+    window.updateEngPreview();
+  }
+});
+
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('button');
+  if (!target) return;
+
+  if (target.id === 'btnVerifyPin') {
+    const inputPin = document.getElementById('engPinInput').value.trim();
+    const validPin = localStorage.getItem(STORAGE_KEYS.ENG_PIN) || '8888';
+    if (inputPin === validPin) {
+      isEngineerMode = true;
+      document.getElementById('modalPin').classList.remove('open');
+      document.getElementById('engModeBanner').classList.remove('hidden');
+      renderBarnCards();
+      showToast('🛠️ 已解鎖工程校正模式');
+    } else {
+      showToast('PIN 碼錯誤');
+    }
+    return;
+  }
+
+  if (target.id === 'btnExitEngMode') {
+    isEngineerMode = false;
+    document.getElementById('engModeBanner').classList.add('hidden');
+    renderBarnCards();
+    showToast('已退出工程校正模式');
+    return;
+  }
+
+  if (target.dataset.tab) {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    target.classList.add('active');
+    const tab = target.dataset.tab;
+    document.getElementById('tab-input').classList.toggle('hidden', tab !== 'input');
+    document.getElementById('tab-matrix').classList.toggle('hidden', tab !== 'matrix');
+    document.getElementById('tab-records').classList.toggle('hidden', tab !== 'records');
+    document.getElementById('tab-board').classList.toggle('hidden', tab !== 'board');
+    if (tab === 'matrix') renderFullWeeklyMatrix();
+    if (tab === 'records') renderRecordsTab();
+    if (tab === 'board') renderEmployeeBoard();
+    return;
+  }
+  if (target.id === 'btnPullCloudNow' || target.id === 'btnRefreshRecords') {
+    pullFromCloud(false);
+    return;
+  }
+  if (target.id === 'btnHardResetCache') {
+    hardResetCacheAndPull();
+    return;
+  }
+
+  if (target.dataset.stage) {
+    currentStage = target.dataset.stage;
+    document.getElementById('btnStageNursery').classList.toggle('active', currentStage === 'nursery');
+    document.getElementById('btnStageFinisher').classList.toggle('active', currentStage === 'finisher');
+    renderBarnCards();
+    return;
+  }
+
+  if (target.dataset.mstage) {
+    fullMatrixStage = target.dataset.mstage;
+    document.getElementById('mtxStageNursery').classList.toggle('active', fullMatrixStage === 'nursery');
+    document.getElementById('mtxStageFinisher').classList.toggle('active', fullMatrixStage === 'finisher');
+    renderFullWeeklyMatrix();
+    return;
+  }
+
+  if (target.id === 'btnToggleFullMatrixMode') {
+    fullMatrixMode = fullMatrixMode === 'count' ? 'rate' : 'count';
+    target.textContent = fullMatrixMode === 'count' ? '顯示：死亡頭數' : '顯示：死亡率 %';
+    renderFullWeeklyMatrix();
+    return;
+  }
+
+  if (target.dataset.bstage) {
+    boardStage = target.dataset.bstage;
+    document.getElementById('boardStageNursery').classList.toggle('active', boardStage === 'nursery');
+    document.getElementById('boardStageFinisher').classList.toggle('active', boardStage === 'finisher');
+    renderEmployeeBoard();
+    return;
+  }
+
+  if (target.dataset.closeModal) {
+    document.getElementById(target.dataset.closeModal).classList.remove('open');
+    return;
+  }
+
+  if (target.id === 'btnAddStaff') { addNewStaff(); return; }
+  if (target.id === 'btnCancelStaff') {
+    document.getElementById('newStaffBox').classList.add('hidden');
+    renderStaffSelect();
+    return;
+  }
+
+  if (target.id === 'btnOpenNewBatch') {
+    document.getElementById('nbStage').value = currentStage;
+    document.getElementById('nbInDate').value = document.getElementById('reportDate').value;
+    document.getElementById('nbBirthDate').value = '';
+    document.getElementById('nbHead').value = '';
+    document.getElementById('nbBarn').value = '';
+    populateNewBatchEmptySelect();
+    document.getElementById('modalNewBatch').classList.add('open');
+    return;
+  }
+
+  if (target.id === 'btnConfirmNewBatch') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') { showToast('請先新增填報人'); return; }
+    const stg = document.getElementById('nbStage').value;
+    const selVal = document.getElementById('nbBarnSelect').value;
+    const barnName = (selVal === '__CUSTOM__' ? document.getElementById('nbBarn').value : selVal).trim();
+    const headRaw = document.getElementById('nbHead').value;
+    const head = Number(headRaw || 0);
+    const inD = document.getElementById('nbInDate').value;
+    const bD = document.getElementById('nbBirthDate').value || inD;
+    if (!barnName || headRaw === '' || head < 0) { showToast('請選擇空舍與填寫頭數'); return; }
+
+    const barns = getBarns();
+    if (barns.some(b => b.stage === stg && b.status === 'active' && b.barn.trim() === barnName)) {
+      showToast(`「${barnName}」目前仍在養中，請先結清後再進豬`);
+      return;
+    }
+
+    const newId = genUniqueId(stg === 'nursery' ? 'N_' : 'F_', barnName);
+    barns.unshift({
+      id: newId, stage: stg, barn: barnName, inDate: inD, birthDate: bD,
+      initHead: head, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, weekly: {}, status: 'active'
+    });
+    setBarns(barns);
+    enqueueEvent({
+      ts: new Date().toISOString(), date: inD, staff, stage: stg === 'nursery' ? '保育段' : '肉豬段',
+      barn: barnName, type: '新入舍', deltaDead: 0, moveCount: head, targetBarn: barnName, remainAlive: head
+    });
+    document.getElementById('modalNewBatch').classList.remove('open');
+    renderBarnCards();
+    showToast(`已建立新入舍：${barnName} (${head}頭)`);
+    return;
+  }
+
+  if (target.id === 'btnConfirmAllZero') {
+    const barns = getBarns().filter(b => b.stage === currentStage && b.status === 'active');
+    barns.forEach(b => { if (!dailyInputs[b.id]) zeroConfirmed[b.id] = true; });
+    renderBarnCards();
+    showToast('已確認其餘棟舍 0死');
+    return;
+  }
+
+  if (target.id === 'btnRetrySync') { flushSyncQueue(false); return; }
+
+  if (target.id === 'btnSaveDaily') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') { showToast('請先新增填報人'); return; }
+    const reportDate = document.getElementById('reportDate').value;
+    const barns = getBarns();
+    let updatedCount = 0;
+    const becameZeroList = [];
+
+    barns.forEach(b => {
+      if (b.stage !== currentStage || b.status !== 'active') return;
+      const d = Number(dailyInputs[b.id] || 0);
+      const isZero = !!zeroConfirmed[b.id];
+      if (d > 0 || isZero) {
+        const ageWk = b.manualAge ? Number(b.manualAge) : calcAgeWeek(b.birthDate, reportDate, b.stage);
+        b.dead = (Number(b.dead) || 0) + d;
+        if (!b.weekly) b.weekly = {};
+        const prevWkDead = Number(b.weekly[String(ageWk)] || 0);
+        const newWkDead = prevWkDead + d;
+        b.weekly[String(ageWk)] = newWkDead;
+        b.wkDeadBase = newWkDead;
+
+        const { yPct, rPct } = getSigmaThresholds(b.stage, b.barn, ageWk);
+        const denom = (Number(b.initHead) || 0) + (Number(b.gradeIn) || 0);
+        const wkPct = denom > 0 ? ((newWkDead / denom) * 100) : 0;
+        const alertLevel = (wkPct > rPct && newWkDead > 0) ? '紅燈(>3σ)' : ((wkPct > yPct && newWkDead > 0) ? '黃燈(>1.5σ)' : '正常');
+        const remainNow = calcCurrentAlive(b);
+
+        enqueueEvent({
+          ts: new Date().toISOString(), date: reportDate, staff,
+          stage: b.stage === 'nursery' ? '保育段' : '肉豬段',
+          barn: b.barn, ageWk, type: '每日死汰', deltaDead: d,
+          wkTotalDead: newWkDead, wkRatePct: wkPct.toFixed(2) + '%',
+          alertLevel, remainAlive: remainNow,
+          survRate: calcSurvivalRate(b).toFixed(2) + '%'
+        });
+
+        if (d > 0 && remainNow === 0) {
+          becameZeroList.push({ id: b.id, barn: b.barn });
+        }
+        dailyInputs[b.id] = 0;
+        zeroConfirmed[b.id] = false;
+        updatedCount++;
+      }
+    });
+
+    if (updatedCount === 0) { showToast('請先輸入頭數或點「0死」'); return; }
+    setBarns(barns);
+    renderBarnCards();
+    showToast(`已儲存 ${updatedCount} 棟紀錄`);
+
+    if (becameZeroList.length > 0) {
+      setTimeout(() => promptAutoCloseZeroBarns(becameZeroList, reportDate, staff), 200);
+    }
+    return;
+  }
+
+  const action = target.dataset.action;
+  if (action === 'undo-log') {
+    undoLogEntry(Number(target.dataset.logidx));
+    return;
+  }
+
+  const id = target.dataset.id;
+  if (!action || !id) return;
+
+  if (action === 'plus') {
+    dailyInputs[id] = Number(dailyInputs[id] || 0) + 1;
+    zeroConfirmed[id] = true;
+    renderBarnCards();
+  } else if (action === 'minus') {
+    dailyInputs[id] = Math.max(0, Number(dailyInputs[id] || 0) - 1);
+    renderBarnCards();
+  } else if (action === 'zero-ok') {
+    zeroConfirmed[id] = !zeroConfirmed[id];
+    renderBarnCards();
+  } else if (action === 'open-matrix') {
+    openWeeklyMatrixModal(id);
+  } else if (action === 'eng-edit') {
+    if (!isEngineerMode) return;
+    openEngineerEditModal(id);
+  } else if (action === 'close-zero-now') {
+    const staff = document.getElementById('staffSelect').value || '現場人員';
+    const reportDate = document.getElementById('reportDate').value;
+    const b = getBarns().find(x => x.id === id);
+    if (b) promptAutoCloseZeroBarns([{ id: b.id, barn: b.barn }], reportDate, staff);
+  } else if (action === 'move-grade' || action === 'move-finisher' || action === 'sell-pig') {
+    openMoveModal(action, id);
+  } else if (action === 'open-clear') {
+    openClearModal(id);
+  } else if (action === 'confirm-move') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') { showToast('請先新增填報人'); return; }
+    const reportDate = document.getElementById('reportDate').value;
+    const mtype = target.dataset.mtype;
+    const cnt = Number(document.getElementById('mvCount')?.value || 0);
+    const barns = getBarns();
+    const src = barns.find(x => x.id === id);
+    const availAlive = src ? Math.max(0, calcCurrentAlive(src) - Number(dailyInputs[src.id] || 0)) : 0;
+    if (!src || cnt <= 0 || cnt > availAlive) { showToast('頭數不正確或超過目前在養數'); return; }
+
+    if (mtype === 'grade') {
+      const tgtVal = document.getElementById('mvTarget').value;
+      let tgtName = '';
+      if (tgtVal.startsWith('ACTIVE:')) {
+        const tgtId = tgtVal.replace('ACTIVE:', '');
+        const tgt = barns.find(x => x.id === tgtId);
+        if (!tgt) return;
+        tgtName = tgt.barn;
+        tgt.gradeIn = (Number(tgt.gradeIn) || 0) + cnt;
+      } else {
+        tgtName = tgtVal === '__CUSTOM_EMPTY__'
+          ? document.getElementById('mvCustomGradeName').value.trim()
+          : tgtVal.replace('EMPTY:', '');
+        if (!tgtName) { showToast('請輸入空舍棟號'); return; }
+        const existingActive = barns.find(x => x.stage === src.stage && x.status === 'active' && x.barn.trim() === tgtName);
+        if (existingActive) {
+          existingActive.gradeIn = (Number(existingActive.gradeIn) || 0) + cnt;
+        } else {
+          barns.unshift({
+            id: genUniqueId(src.stage === 'nursery' ? 'N_' : 'F_', tgtName),
+            stage: src.stage, barn: tgtName, inDate: reportDate, birthDate: src.birthDate,
+            initHead: cnt, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, weekly: {}, status: 'active'
+          });
+        }
+      }
+      src.outHead = (Number(src.outHead) || 0) + cnt;
+      const remainNow = calcCurrentAlive(src);
+      enqueueEvent({
+        ts: new Date().toISOString(), date: reportDate, staff,
+        stage: src.stage === 'nursery' ? '保育段' : '肉豬段',
+        barn: src.barn, type: '移棟', deltaDead: 0, moveCount: cnt,
+        targetBarn: tgtName, remainAlive: remainNow
+      });
+      showToast(`已移棟 ${cnt} 頭至 ${tgtName}`);
+      setBarns(barns);
+      document.getElementById('modalMove').classList.remove('open');
+      renderBarnCards();
+      if (remainNow === 0) {
+        setTimeout(() => promptAutoCloseZeroBarns([{ id: src.id, barn: src.barn }], reportDate, staff), 200);
+      }
+    } else if (mtype === 'finisher') {
+      const tgtVal = document.getElementById('mvTarget').value;
+      let tgtName = '';
+      let prevTargetBirthDate = '';
+      if (tgtVal.startsWith('ACTIVE:')) {
+        const tgtId = tgtVal.replace('ACTIVE:', '');
+        const tgt = barns.find(x => x.id === tgtId);
+        if (!tgt) return;
+        tgtName = tgt.barn;
+        prevTargetBirthDate = tgt.birthDate || '';
+        const existingFinAlive = calcCurrentAlive(tgt);
+        // 規則 3：分批進入後依頭數加權平均計算出生日期與週齡
+        tgt.birthDate = calcWeightedBirthDate(existingFinAlive, tgt.birthDate, cnt, src.birthDate, reportDate);
+        tgt.initHead = (Number(tgt.initHead) || 0) + cnt;
+      } else {
+        tgtName = tgtVal === '__NEW_FIN__'
+          ? document.getElementById('mvNewFinName').value.trim()
+          : tgtVal.replace('EMPTY:', '');
+        if (!tgtName) { showToast('請輸入肉豬棟號'); return; }
+        const existingFin = barns.find(x => x.stage === 'finisher' && x.status === 'active' && x.barn.trim() === tgtName);
+        if (existingFin) {
+          prevTargetBirthDate = existingFin.birthDate || '';
+          const existingFinAlive = calcCurrentAlive(existingFin);
+          existingFin.birthDate = calcWeightedBirthDate(existingFinAlive, existingFin.birthDate, cnt, src.birthDate, reportDate);
+          existingFin.initHead = (Number(existingFin.initHead) || 0) + cnt;
+        } else {
+          barns.unshift({
+            id: genUniqueId('F_', tgtName),
+            stage: 'finisher', barn: tgtName, inDate: reportDate, birthDate: src.birthDate,
+            initHead: cnt, dead: 0, euth: 0, lost: 0, outHead: 0, gradeIn: 0, wkDeadBase: 0, weekly: {}, status: 'active'
+          });
+        }
+      }
+      src.outHead = (Number(src.outHead) || 0) + cnt;
+      const remainNow = calcCurrentAlive(src);
+      enqueueEvent({
+        ts: new Date().toISOString(), date: reportDate, staff,
+        stage: '保育段', barn: src.barn, type: '入肉', deltaDead: 0,
+        moveCount: cnt, targetBarn: tgtName, remainAlive: remainNow,
+        prevTargetBirthDate
+      });
+      showToast(`已入肉 ${cnt} 頭至 ${tgtName}`);
+      setBarns(barns);
+      document.getElementById('modalMove').classList.remove('open');
+      renderBarnCards();
+      if (remainNow === 0) {
+        setTimeout(() => promptAutoCloseZeroBarns([{ id: src.id, barn: src.barn }], reportDate, staff), 200);
+      }
+    } else if (mtype === 'sell') {
+      src.outHead = (Number(src.outHead) || 0) + cnt;
+      const remainNow = calcCurrentAlive(src);
+      enqueueEvent({
+        ts: new Date().toISOString(), date: reportDate, staff,
+        stage: '肉豬段', barn: src.barn, type: '出售', deltaDead: 0,
+        moveCount: cnt, targetBarn: '出售', remainAlive: remainNow
+      });
+      showToast(`已登錄出售 ${cnt} 頭`);
+      setBarns(barns);
+      document.getElementById('modalMove').classList.remove('open');
+      renderBarnCards();
+      if (remainNow === 0) {
+        setTimeout(() => promptAutoCloseZeroBarns([{ id: src.id, barn: src.barn }], reportDate, staff), 200);
+      }
+    }
+  } else if (action === 'confirm-clear') {
+    const staff = document.getElementById('staffSelect').value;
+    if (!staff || staff === '__ADD_NEW__') { showToast('請先新增填報人'); return; }
+    const reportDate = document.getElementById('reportDate').value;
+    const barns = getBarns();
+    const src = barns.find(x => x.id === id);
+    if (!src) return;
+
+    const e = Number(document.getElementById('clrEuth')?.value || 0);
+    const l = Number(document.getElementById('clrLost')?.value || 0);
+    const rem = calcCurrentAlive(src);
+    if (e + l !== rem) { showToast('請先清點完剩餘零頭'); return; }
+
+    let targetDesc = [];
+    if (e > 0) { src.euth = (Number(src.euth) || 0) + e; targetDesc.push(`安樂死:${e}`); }
+    if (l > 0) { src.lost = (Number(src.lost) || 0) + l; targetDesc.push(`遺失盤差:${l}`); }
+    src.status = 'cleared';
+    src.clearDate = reportDate;
+    delete dailyInputs[src.id];
+    delete zeroConfirmed[src.id];
+
+    enqueueEvent({
+      ts: new Date().toISOString(), date: reportDate, staff,
+      stage: src.stage === 'nursery' ? '保育段' : '肉豬段',
+      barn: src.barn, type: '盤點結清', deltaDead: e,
+      moveCount: rem, targetBarn: targetDesc.join(' / ') || '歸零轉空舍', remainAlive: 0,
+      survRate: calcSurvivalRate(src).toFixed(2) + '%',
+      clearDetail: { e, l }
+    });
+
+    setBarns(barns);
+    document.getElementById('modalClear').classList.remove('open');
+    renderBarnCards();
+    showToast(`${src.barn} 已盤點結清轉為空舍`);
+  } else if (action === 'save-eng-edit') {
+    if (!isEngineerMode) return;
+    const barns = getBarns();
+    const b = barns.find(x => x.id === id);
+    if (!b) return;
+
+    const oldAlive = calcCurrentAlive(b);
+    b.inDate = document.getElementById('engInDate').value || b.inDate;
+    b.birthDate = document.getElementById('engBirthDate').value || b.birthDate;
+    b.initHead = Number(document.getElementById('engInit').value || 0);
+    b.gradeIn = Number(document.getElementById('engGrade').value || 0);
+    b.euth = Number(document.getElementById('engEuth').value || 0);
+    b.lost = Number(document.getElementById('engLost').value || 0);
+    b.outHead = Number(document.getElementById('engOut').value || 0);
+    b.status = document.getElementById('engStatus').value;
+
+    const newWeekly = {};
+    let wkSum = 0;
+    document.querySelectorAll('.eng-wk-input').forEach(inp => {
+      const w = inp.dataset.wk;
+      if (inp.value !== '') {
+        const v = Math.max(0, Math.floor(Number(inp.value)));
+        newWeekly[w] = v;
+        wkSum += v;
+      }
+    });
+    b.weekly = newWeekly;
+    const syncSum = document.getElementById('engSyncDeadSum').checked;
+    b.dead = syncSum ? wkSum : Number(document.getElementById('engDead').value || 0);
+
+    const ageWk = calcAgeWeek(b.birthDate, document.getElementById('reportDate').value, b.stage);
+    b.wkDeadBase = getWeekDeadBase(b, ageWk);
+    const newAlive = calcCurrentAlive(b);
+
+    setBarns(barns);
+    enqueueEvent({
+      ts: new Date().toISOString(),
+      date: getLocalTodayStr(),
+      staff: '工程校正',
+      stage: b.stage === 'nursery' ? '保育段' : '肉豬段',
+      barn: b.barn,
+      type: '工程帳務校正',
+      deltaDead: 0,
+      moveCount: newAlive - oldAlive,
+      targetBarn: `在養 ${oldAlive}→${newAlive}`,
+      remainAlive: newAlive,
+      survRate: calcSurvivalRate(b).toFixed(2) + '%'
+    });
+
+    document.getElementById('modalEngEdit').classList.remove('open');
+    renderBarnCards();
+    if (!document.getElementById('tab-matrix').classList.contains('hidden')) renderFullWeeklyMatrix();
+    showToast(`🛠️ 已完成 ${b.barn} 工程校正並同步試算表`);
   }
 });
 
 document.addEventListener('change', (e) => {
-  if (e.target && e.target.id === 'detailSortSelect') {
-    currentDetailSort = e.target.value;
-    renderDetails();
+  const t = e.target;
+  if (t.id === 'staffSelect') {
+    if (t.value === '__ADD_NEW__') {
+      document.getElementById('newStaffBox').classList.remove('hidden');
+      document.getElementById('btnCancelStaff').classList.remove('hidden');
+      document.getElementById('newStaffInput').focus();
+    } else if (t.value) {
+      localStorage.setItem('dafeng_last_staff_v5', t.value);
+    }
+    return;
+  }
+  if (t.id === 'nbStage') { populateNewBatchEmptySelect(); return; }
+  if (t.id === 'nbBarnSelect') {
+    document.getElementById('nbCustomBarnWrap').classList.toggle('hidden', t.value !== '__CUSTOM__');
+    return;
+  }
+  if (t.id === 'reportDate' || t.id === 'barnSortSelect') { renderBarnCards(); return; }
+  if (t.id === 'recFilterStage' || t.id === 'recFilterType' || t.id === 'recFilterBarn') { renderRecordsTab(); return; }
+  if (t.dataset.action === 'input-dead') {
+    const id = t.dataset.id;
+    dailyInputs[id] = Math.max(0, Math.floor(Number(t.value || 0)));
+    zeroConfirmed[id] = true;
+    renderBarnCards();
   }
 });
 
+document.getElementById('newStaffInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') addNewStaff();
+});
+
+document.getElementById('engPinInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') document.getElementById('btnVerifyPin').click();
+});
+
+window.addEventListener('online', () => flushSyncQueue(false));
+window.addEventListener('offline', () => flushSyncQueue(true));
+
 (function init() {
-  renderOverview();
+  document.getElementById('reportDate').value = getLocalTodayStr();
+  renderStaffSelect();
+  renderBarnCards();
+  flushSyncQueue(true);
   pullFromCloud(true);
 })();
 </script>
