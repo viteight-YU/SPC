@@ -21,7 +21,17 @@ label{font-size:13px;color:#445;display:block;margin:8px 0 4px}
 .big{font-size:22px;font-weight:700}.num{width:84px;text-align:center;font-size:18px}
 .step{width:44px;height:44px;font-size:22px;border-radius:12px;border:1px solid #1e5c34;background:#eef6ee}
 table{border-collapse:collapse;font-size:13px;min-width:100%}th,td{border:1px solid #ccd;padding:5px 7px;text-align:center;white-space:nowrap}
-th{background:#eef6ee;position:sticky;top:0}td:first-child,th:first-child{position:sticky;left:0;background:#fff;font-weight:700}
+th{background:#eef6ee;position:sticky;top:0;z-index:3}
+#matrix th,#matrix td{box-sizing:border-box}#matrix th:nth-child(-n+7),#matrix td:nth-child(-n+7){position:sticky;background:#fff;z-index:2}
+#matrix th:nth-child(-n+7){background:#eef6ee;z-index:4}
+#matrix th:nth-child(1),#matrix td:nth-child(1){left:0;width:54px;min-width:54px;max-width:54px;font-weight:700}
+#matrix th:nth-child(2),#matrix td:nth-child(2){left:54px;width:44px;min-width:44px;max-width:44px}
+#matrix th:nth-child(3),#matrix td:nth-child(3){left:98px;width:44px;min-width:44px;max-width:44px}
+#matrix th:nth-child(4),#matrix td:nth-child(4){left:142px;width:42px;min-width:42px;max-width:42px}
+#matrix th:nth-child(5),#matrix td:nth-child(5){left:184px;width:36px;min-width:36px;max-width:36px}
+#matrix th:nth-child(6),#matrix td:nth-child(6){left:220px;width:42px;min-width:42px;max-width:42px}
+#matrix th:nth-child(7),#matrix td:nth-child(7){left:262px;width:50px;min-width:50px;max-width:50px;box-shadow:3px 0 4px rgba(0,0,0,.12)}
+#matrix td:nth-child(2),#matrix td:nth-child(3){font-size:11px;padding:5px 2px}
 .scroll{overflow:auto;max-height:70vh}.y{background:#fff3b0}.r{background:#fca5a5;font-weight:700}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:50;padding:14px;overflow:auto}
 .modal.open{display:block}.sheet{background:#fff;border-radius:16px;max-width:560px;margin:24px auto;padding:16px}
@@ -89,7 +99,7 @@ th{background:#eef6ee;position:sticky;top:0}td:first-child,th:first-child{positi
 <div id="toast"></div>
 <script>
 "use strict";
-const DEFAULT_GAS_URL="https://script.google.com/macros/s/AKfycbxj6l6wIMuXkfiqE5F8b9L1W5PGNvP6ZQG6AKrekNcV48equTfrJFPG3WclOZnuox3AyA/exec";
+const DEFAULT_GAS_URL="https://script.google.com/macros/s/AKfycbxDWTdz24VLJgzhPNmtKWZQt0Hzs16nKTw_Ip-FhIV2c-lCajnj4NeTXktYQMmVHVzsYg/exec";
 const DEFAULT_NURSERY_THRESHOLDS = {
   "7-1A":  {5:[0.27,0.38],6:[0.87,1.39],7:[2.03,3.13],8:[1.98,2.94],9:[3.28,5.03],10:[0.99,1.51],11:[1.00,1.46],12:[1.20,1.90],13:[0.74,1.17],14:[0.58,0.92],15:[0.10,0.15]},
   "7-1B":  {5:[0.55,0.81],6:[1.34,2.03],7:[1.74,2.62],8:[3.34,5.00],9:[2.62,4.01],10:[1.10,1.63],11:[0.55,0.81],12:[0.58,0.93],13:[1.09,1.74],14:[0.73,1.16],15:[0.15,0.23]},
@@ -478,27 +488,40 @@ window.openEngineer=id=>{if(!isSupervisor())return toast('改帳需主管權限'
   record({type:'engineer_edit',date:$('date').value,staff:currentStaff(),stage:b.stage,barnId:id,barn:b.barn,head:0,
    reason,payload:{before,after}});toast('改帳已登錄並留下稽核紀錄')})};
 
+function alertInfo(b){
+ const weeks=Object.keys(b.weekly||{}).map(Number).sort((a,c)=>a-c);
+ if(!weeks.length)return null;
+ const w=weeks[weeks.length-1],d=denom(b),n=weekDead(b,w),rate=d?n/d*100:0,th=thresholds(b,w);
+ const lvl=ww=>{if(!(String(ww) in (b.weekly||{})))return null;const rr=d?weekDead(b,ww)/d*100:0,t=thresholds(b,ww);
+  return rr>t.r&&t.r>0?'red':(rr>t.y&&t.y>0?'yellow':'ok')};
+ let consec=0,ww=w;while(lvl(ww)==='red'||lvl(ww)==='yellow'){consec++;ww--}
+ const prev=(String(w-1) in (b.weekly||{}))?weekDead(b,w-1):null;
+ return{w,n,rate,y:th.y,r:th.r,level:lvl(w),consec,prev,prevRate:prev!==null&&d?prev/d*100:null,
+  mult:th.r?rate/th.r:0};
+}
 function renderBoard(){
  const ref=$('date').value||todayTW(),rep=reportedToday(),bs=barns().filter(b=>b.status==='active');
  const part=st=>{const list=bs.filter(b=>b.stage===st),done=list.filter(b=>rep.has(b.id));
   return{list,done,miss:list.filter(b=>!rep.has(b.id))}};
  const n=part('nursery'),f=part('finisher');
- const reds=bs.map(b=>({b,s:spc(b,ref)})).filter(x=>x.s.level==='red');
- const yels=bs.map(b=>({b,s:spc(b,ref)})).filter(x=>x.s.level==='yellow');
+ const alerts=bs.map(b=>({b,a:alertInfo(b)})).filter(x=>x.a&&x.a.level!=='ok')
+  .sort((x,y)=>(x.a.level!=='red')-(y.a.level!=='red')||y.a.mult-x.a.mult);
  const block=(name,x)=>`<div class="card"><h3>${name} 今日回報 ${x.done.length}/${x.list.length} 棟</h3>
   <div class="progress"><i style="width:${x.list.length?x.done.length/x.list.length*100:100}%"></i></div>
   <p class="muted">${x.miss.length?'未回報：'+x.miss.map(b=>esc(b.barn)).join('、'):'全部已回報 ✔'}</p></div>`;
+ const alertRows=alerts.length?alerts.map(x=>`<p>${x.a.level==='red'?'🔴':'🟡'} <b>${esc(x.b.barn)}</b>（${x.b.stage==='nursery'?'保育':'肉豬'} ${x.a.w}週）死亡 ${x.a.n} 頭，死亡率 ${x.a.rate.toFixed(2)}%（1.5σ ${x.a.y}%／3.0σ ${x.a.r}%${x.a.level==='red'?'，超標 '+x.a.mult.toFixed(2)+' 倍':''}）${x.a.prevRate!==null?'，上週 '+x.a.prevRate.toFixed(2)+'%':''}${x.a.consec>1?'，連續超標 '+x.a.consec+' 週':''}</p>`).join('')
+  :'<p>目前無超標棟舍 ✔</p>';
  $('board').innerHTML=block('保育',n)+block('肉豬',f)+
- `<div class="card"><h3>異常亮燈</h3><p>🔴 紅燈 ${reds.length} 棟：${reds.map(x=>esc(x.b.barn)+'('+x.s.rate.toFixed(2)+'%)').join('、')||'無'}</p>
-  <p>🟡 黃燈 ${yels.length} 棟：${yels.map(x=>esc(x.b.barn)+'('+x.s.rate.toFixed(2)+'%)').join('、')||'無'}</p>
-  <p class="muted">同步：待上傳 ${queue().length} 筆；已確認者以異動紀錄頁標示為準。</p></div>`;
+ `<div class="card"><h3>本週警示（只列超標，紅燈在前）</h3>${alertRows}
+  <p class="muted">判讀週別為各棟最後紀錄週（逐週死亡資料到哪週算哪週）；同步：待上傳 ${queue().length} 筆。</p></div>`;
 }
+function shortDate(d){const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[2]+'/'+m[3]:(d||'-')}
 function renderMatrix(){
  const list=barns().filter(b=>b.stage===matrixStage).sort((a,b)=>String(a.birthDate).localeCompare(String(b.birthDate)));
  const weeks=[...new Set(list.flatMap(b=>Object.keys(b.weekly||{}).map(Number)))].sort((a,b)=>a-b);
  $('matrix').innerHTML='<table><tr><th>棟舍</th><th>入舍</th><th>生日</th><th>總數</th><th>病弱</th><th>在養</th><th>育成率</th>'+
   weeks.map(w=>`<th>${w}週</th>`).join('')+'</tr>'+list.map(b=>`<tr><td>${esc(b.barn)}${b.status==='cleared'?'（結清）':''}</td>
-  <td>${esc(b.inDate||'-')}</td><td>${esc(b.birthDate||'-')}</td><td>${denom(b)}</td><td>${b.weakHead||'-'}</td>
+  <td title="${esc(b.inDate||'')}">${esc(shortDate(b.inDate))}</td><td title="${esc(b.birthDate||'')}">${esc(shortDate(b.birthDate))}</td><td>${denom(b)}</td><td>${b.weakHead||'-'}</td>
   <td>${alive(b)}</td><td>${survival(b).toFixed(1)}%</td>`+weeks.map(w=>{const n=weekDead(b,w),d=denom(b),
    rate=d?n/d*100:0,th=thresholds(b,w),cls=th.r>0&&rate>th.r?'r':(th.y>0&&rate>th.y?'y':'');
    return`<td class="${cls}">${matrixMode==='count'?n:rate.toFixed(2)+'%'}</td>`}).join('')+'</tr>').join('')+'</table>';
