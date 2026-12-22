@@ -30,6 +30,20 @@ th{background:#eef6ee;position:sticky;top:0}td:first-child,th:first-child{positi
 .log{border-bottom:1px solid #eee;padding:8px 0}.sync{font-size:12px}.ok{color:#15803d}.pend{color:#b45309}.bad{color:#b91c1c}
 </style></head><body>
 <header><h1 id="title">大峯牧場｜保育肉豬每日異動紀錄</h1><div class="sub" id="syncInfo">載入中…</div></header>
+<div id="loginView" class="hidden" style="position:fixed;inset:0;background:#f4f6f4;z-index:80;padding:18px;overflow:auto">
+ <div class="card" style="max-width:420px;margin:8vh auto">
+  <h2 style="margin:4px 0">登入</h2>
+  <p class="muted">請用管理者給你的帳號密碼登入。登入狀態保留 30 天；離線時已登入者可繼續登錄，恢復網路自動同步。</p>
+  <label>帳號</label><input id="loginAccount" autocomplete="username">
+  <label>密碼</label><input id="loginPassword" type="password" autocomplete="current-password">
+  <div class="row" style="margin-top:14px"><button class="btn primary grow" id="loginBtn">登入</button></div>
+  <p class="muted" id="loginMsg"></p>
+  <details><summary class="muted">後端網址設定（首次部署才需要）</summary>
+   <label>Google Apps Script Web App URL</label><input id="loginGasUrl">
+   <div class="row" style="margin-top:8px"><button class="btn" id="loginSaveGasBtn">儲存網址</button></div>
+  </details>
+ </div>
+</div>
 <nav>
 <button data-tab="input" class="on">每日登錄</button><button data-tab="board">今日總覽</button>
 <button data-tab="matrix">死汰矩陣</button><button data-tab="records">異動紀錄</button><button data-tab="settings">設定</button>
@@ -38,7 +52,7 @@ th{background:#eef6ee;position:sticky;top:0}td:first-child,th:first-child{positi
 <section id="tab-input">
  <div class="card"><div class="grid">
   <div><label>日期</label><input type="date" id="date"></div>
-  <div><label>填報人（人員名單同步自試算表）</label><select id="staff"></select></div>
+  <div><label id="staffLabel">填報人</label><select id="staff"></select></div>
  </div><div class="row" style="margin-top:8px"><button class="btn" id="addStaffBtn">＋新增人員</button>
  <button class="btn" id="pullBtn">從雲端同步</button><button class="btn warn" id="flushBtn">上傳待同步</button>
  <span class="muted" id="queueInfo"></span></div></div>
@@ -64,8 +78,9 @@ th{background:#eef6ee;position:sticky;top:0}td:first-child,th:first-child{positi
  <div class="row" style="margin-top:8px"><button class="btn primary" id="saveGasBtn">儲存並同步</button>
  <button class="btn warn" id="resetBtn">清除快取重載</button></div>
  <p class="muted">棟舍資料與人員名單在 Google 試算表各有獨立分頁，可直接在試算表編輯維護，按「從雲端同步」即更新到手機。</p>
- <h3>工程模式</h3><p class="muted">連點標題 5 次開啟。首次使用請自行設定 PIN（本機儲存雜湊，無預設值）。</p>
- <button class="btn danger hidden" id="exitEngBtn">退出工程模式</button>
+ <h3>帳號</h3><p class="muted" id="accountInfo"></p>
+ <button class="btn danger" id="logoutBtn">登出</button>
+ <p class="muted">主管權限才能工程改帳、核准超門檻遺失盤差、新增人員與看稽核紀錄。換人使用請先登出。</p>
 </div></section>
 </main>
 <div class="modal" id="modal"><div class="sheet"><h3 id="modalTitle"></h3><div id="modalBody"></div>
@@ -168,8 +183,10 @@ const INITIAL_BARNS = [
   {"id": "F_37棟", "stage": "finisher", "barn": "37棟", "inDate": "2026-08-03", "birthDate": "2026-04-30", "initHead": 2056, "dead": 67, "euth": 0, "lost": 0, "outHead": 0, "gradeIn": 0, "wkDeadBase": 0, "weekly": {"13": 0, "14": 3, "15": 3, "16": 2, "17": 2, "18": 6, "19": 5, "20": 5, "21": 12, "22": 4, "23": 8, "24": 8, "25": 4, "26": 3, "27": 1, "28": 0, "29": 1, "30": 0}, "status": "active"}
 ];
 
-const K={barns:'dafeng2_barns',staff:'dafeng2_staff',logs:'dafeng2_logs',queue:'dafeng2_queue',gas:'dafeng2_gas',pin:'dafeng2_pin_hash',lastStaff:'dafeng2_last_staff',red:'dafeng2_red'};
-let stage='nursery',matrixStage='nursery',matrixMode='count',engineer=false,taps=0,tapTimer=null,modalCb=null;
+const K={barns:'dafeng2_barns',staff:'dafeng2_staff',logs:'dafeng2_logs',queue:'dafeng2_queue',gas:'dafeng2_gas',session:'dafeng2_session',lastStaff:'dafeng2_last_staff',red:'dafeng2_red',audit:'dafeng2_audit'};
+let stage='nursery',matrixStage='nursery',matrixMode='count',modalCb=null;
+function session(){return load(K.session,null)}
+function isSupervisor(){const u=session();return !!u&&u.role==='主管'}
 const $=id=>document.getElementById(id);
 const load=(k,f)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):f}catch(e){return f}};
 const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
@@ -197,7 +214,7 @@ function weightedBirth(n1,d1,n2,d2){if(!d1)return d2;if(!d2||n1<=0)return d1;
  return new Date(ms).toISOString().slice(0,10)}
 function eventId(){return 'ev_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10)}
 function currentStaff(){return $('staff').value||''}
-function requireStaff(){if(!currentStaff()){toast('請先選擇或新增填報人');return false}return true}
+function requireStaff(){if(!session()){showLogin('請先登入');return false}if(!currentStaff()){toast('請先選擇填報人');return false}return true}
 
 /* ---------- 事件套用（本機樂觀更新；伺服器端會再驗證） ---------- */
 function applyEvent(bs,ev){
@@ -249,17 +266,25 @@ function maybeClose(b,ev){
 /* ---------- 同步 ---------- */
 function gasUrl(){return localStorage.getItem(K.gas)||DEFAULT_GAS_URL}
 function syncLabel(){const q=queue().length;
- $('syncInfo').textContent=(navigator.onLine?'線上':'離線')+'｜待上傳 '+q+' 筆｜'+(engineer?'工程模式':'一般模式');
+ const u=session();
+ $('syncInfo').textContent=(navigator.onLine?'線上':'離線')+'｜待上傳 '+q+' 筆'+(u?('｜'+u.name+'（'+u.role+'）'):'｜未登入');
  $('queueInfo').textContent=q?('待上傳 '+q+' 筆（已存手機）'):'全部已確認同步';}
 let flushing=false;
+function handleUnauthorized(msg){
+ // token 失效：回登入畫面，離線佇列保留，重新登入後繼續同步
+ localStorage.removeItem(K.session);
+ showLogin(msg||'登入已失效，請重新登入（待上傳紀錄保留在手機）');
+}
 async function flushQueue(silent){
  if(flushing)return;const q=queue();syncLabel();
+ const u=session();if(!u)return;
  if(!q.length||!navigator.onLine||!gasUrl())return;
  flushing=true;
  try{
   const res=await fetch(gasUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body:JSON.stringify({action:'syncBatch',events:q})});
+    body:JSON.stringify({action:'syncBatch',token:u.token,events:q})});
   const data=await res.json();
+  if(data.status==='unauthorized'){flushing=false;handleUnauthorized(data.message);return}
   if(data.status!=='ok')throw new Error(data.message||'同步失敗');
   const accepted=new Set(data.accepted||[]),rejected=data.rejected||[];
   const rejIds=new Set(rejected.map(r=>r.eventId));
@@ -273,11 +298,15 @@ async function flushQueue(silent){
  flushing=false;renderAll();
 }
 async function pullCloud(silent){
+ const u=session();if(!u){showLogin();return}
  if(!navigator.onLine||!gasUrl()){if(!silent)toast('目前離線，使用手機資料');return}
  await flushQueue(true);
+ if(!session())return; // flush 時 token 失效已回登入畫面
  try{
-  const res=await fetch(gasUrl()+'?t='+Date.now());const data=await res.json();
+  const res=await fetch(gasUrl()+'?token='+encodeURIComponent(u.token)+'&t='+Date.now());const data=await res.json();
+  if(data.status==='unauthorized'){handleUnauthorized(data.message);return}
   if(data.status!=='ok')throw new Error('bad');
+  if(data.user)save(K.session,{...u,name:data.user.name,role:data.user.role});
   if(Array.isArray(data.barns)&&data.barns.length)setBarns(data.barns);
   if(Array.isArray(data.staff))save(K.staff,data.staff.map(s=>typeof s==='string'?s:s.name).filter(Boolean));
   if(Array.isArray(data.logs)&&data.logs.length){
@@ -287,13 +316,25 @@ async function pullCloud(silent){
     save(K.logs,[...localPending.filter(e=>!ids.has(e.eventId)),...cloud].slice(0,1000));
   }
   if(Array.isArray(data.redFollowups))save(K.red,data.redFollowups);
+  if(Array.isArray(data.audit))save(K.audit,data.audit);
   renderAll();if(!silent)toast('✔ 已同步棟舍資料與人員名單');
  }catch(e){if(!silent)toast('雲端同步失敗，請檢查 GAS URL 與部署權限')}
 }
 
 /* ---------- 畫面 ---------- */
-function renderStaff(){const list=staffList(),last=localStorage.getItem(K.lastStaff)||'';
- $('staff').innerHTML='<option value="">請選擇填報人</option>'+list.map(n=>`<option ${n===last?'selected':''}>${esc(n)}</option>`).join('')}
+function renderStaff(){const u=session(),sel=$('staff');
+ if(!u){sel.innerHTML='';return}
+ if(isSupervisor()){
+  const list=[...new Set([u.name,...staffList()])];
+  const last=localStorage.getItem(K.lastStaff)||u.name;
+  sel.disabled=false;$('staffLabel').textContent='填報人（主管可代填他人）';
+  sel.innerHTML=list.map(n=>`<option ${n===last?'selected':''}>${esc(n)}</option>`).join('');
+ }else{
+  sel.disabled=true;$('staffLabel').textContent='填報人（登入者）';
+  sel.innerHTML=`<option selected>${esc(u.name)}</option>`;
+ }
+ $('addStaffBtn').classList.toggle('hidden',!isSupervisor());
+ $('accountInfo').textContent='目前登入：'+u.name+'（'+u.account+'，'+u.role+'）'}
 function reportedToday(){const d=$('date').value;const s=new Set();
  logs().filter(e=>e.date===d&&['death','zero','euth','sale','move','clear_euth','clear_lost','close'].includes(e.type))
  .forEach(e=>s.add(e.barnId));return s}
@@ -326,7 +367,7 @@ function renderCards(){
    <button class="btn" onclick="openMove('${b.id}','${stage==='nursery'?'move':'sale'}')">${stage==='nursery'?'入肉／移棟':'出售／移棟'}</button>
    ${alive(b)===0?`<button class="btn danger" onclick="openClear('${b.id}')">結清（安樂死／遺失盤差）</button>`:''}
    ${s.level==='red'?`<button class="btn danger" onclick="openRed('${b.id}')">紅燈後續處理</button>`:''}
-   ${engineer?`<button class="btn danger" onclick="openEngineer('${b.id}')">工程改帳</button>`:''}
+   ${isSupervisor()?`<button class="btn danger" onclick="openEngineer('${b.id}')">主管改帳</button>`:''}
   </div></div>`}).join(''):'<div class="card">此階段目前沒有在養棟舍。</div>';
  document.querySelectorAll('[data-stage]').forEach(x=>x.classList.toggle('primary',x.dataset.stage===stage));
 }
@@ -398,7 +439,8 @@ window.openClear=id=>{if(!requireStaff())return;const b=findBarn(id);
   const n=Math.floor(+$('mHead').value||0),m=$('mMode').value;
   if(n<=0||n>alive(b)){toast('頭數不正確或超過在養');return false}
   if(m==='clear_lost'){const limit=Math.max(3,Math.ceil(denom(b)*0.005));
-    if(n>limit&&!confirm('遺失盤差 '+n+' 頭超過門檻（'+limit+' 頭），需主管核准。已取得核准才可繼續，確定登錄？'))return false}
+    if(n>limit&&!isSupervisor()){toast('遺失盤差 '+n+' 頭超過門檻（'+limit+' 頭），需主管登入核准登錄');return false}
+    if(n>limit&&!confirm('遺失盤差 '+n+' 頭超過門檻（'+limit+' 頭），以主管身分核准登錄？'))return false}
   const ev=record({type:m,date:$('date').value,staff:currentStaff(),stage:b.stage,barnId:id,barn:b.barn,head:n,
     reason:$('mReason').value.trim(),operator:$('mOperator').value.trim(),payload:{closeAfter:alive(b)-n===0}});
   renderAll()})};
@@ -414,8 +456,8 @@ window.openRed=id=>{if(!requireStaff())return;const b=findBarn(id),s=spc(b,$('da
    payload:{cause:$('mCause').value,action:$('mAction').value.trim(),owner:$('mOwner').value.trim(),followDate:$('mFollow').value,rate:s.rate}});
   toast('紅燈追蹤已登錄')})};
 
-window.openEngineer=id=>{const b=findBarn(id);if(!b)return;
- openModal(b.barn+' 工程改帳（有稽核紀錄）',`
+window.openEngineer=id=>{if(!isSupervisor())return toast('改帳需主管權限');const b=findBarn(id);if(!b)return;
+ openModal(b.barn+' 主管改帳（有稽核紀錄）',`
  <div class="grid"><div><label>入舍頭數</label><input type="number" id="eInit" value="${b.initHead||0}"></div>
  <div><label>轉入 gradeIn</label><input type="number" id="eGrade" value="${b.gradeIn||0}"></div>
  <div><label>死亡</label><input type="number" id="eDead" value="${b.dead||0}"></div>
@@ -433,7 +475,7 @@ window.openEngineer=id=>{const b=findBarn(id);if(!b)return;
   const after={...b,initHead:+$('eInit').value||0,gradeIn:+$('eGrade').value||0,dead:+$('eDead').value||0,
    euth:+$('eEuth').value||0,lost:+$('eLost').value||0,outHead:+$('eOut').value||0,weakHead:+$('eWeak').value||0,
    status:$('eStatus').value,weekly};
-  record({type:'engineer_edit',date:$('date').value,staff:currentStaff()||'工程模式',stage:b.stage,barnId:id,barn:b.barn,head:0,
+  record({type:'engineer_edit',date:$('date').value,staff:currentStaff(),stage:b.stage,barnId:id,barn:b.barn,head:0,
    reason,payload:{before,after}});toast('改帳已登錄並留下稽核紀錄')})};
 
 function renderBoard(){
@@ -464,7 +506,7 @@ function renderMatrix(){
 }
 const TYPE_NAME={death:'死亡',zero:'0死確認',euth:'安樂死',sale:'出售',move:'入肉／移棟',clear_euth:'結清安樂死',
  clear_lost:'遺失盤差',close:'結清轉空舍',undo:'撤銷',new_barn:'新入舍',staff_add:'新增人員',
- engineer_edit:'工程改帳',red_followup:'紅燈追蹤'};
+ engineer_edit:'主管改帳',red_followup:'紅燈追蹤'};
 function renderRecords(){
  const t=todayTW();
  $('records').innerHTML='<h3>異動紀錄</h3>'+(logs().length?logs().slice(0,200).map(e=>`
@@ -475,15 +517,19 @@ function renderRecords(){
   <span class="muted">${esc(e.eventId||'')}</span>
   ${e.date===t&&e.type!=='undo'?` <button class="btn" onclick="undoEvent('${e.eventId}')">撤銷（僅當天）</button>`:''}
  </div>`).join(''):'<p class="muted">尚無紀錄。</p>');
+ if(isSupervisor()){const au=load(K.audit,[]);
+  $('records').innerHTML+='<h3>稽核紀錄（主管）</h3>'+(au.length?au.slice(0,100).map(a=>
+   `<div class="log"><b>${esc(String(a.time||'').slice(0,16).replace('T',' '))}</b> ${esc(a.barn||'')} ${TYPE_NAME[a.type||a.action]||esc(a.action||'')}
+    <span class="muted">${esc(a.staff||'')}${a.reason?'｜'+esc(a.reason):''}</span></div>`).join('')
+   :'<p class="muted">尚無稽核紀錄（同步後更新）。</p>')}
 }
 window.undoEvent=eventId=>{const o=logs().find(e=>e.eventId===eventId);if(!o)return;
- if(o.date!==todayTW())return toast('僅當天異動可撤銷，歷史紀錄請走工程改帳');
+ if(o.date!==todayTW())return toast('僅當天異動可撤銷，歷史紀錄請主管改帳');
  if(!confirm('確定撤銷這筆？撤銷本身也會留下紀錄。'))return;
  record({type:'undo',date:todayTW(),staff:currentStaff()||o.staff,stage:o.stage,barnId:o.barnId,barn:o.barn,
   head:o.head,payload:{original:o,undoOf:eventId}});toast('已撤銷')};
 
-function renderAll(){renderStaff();renderCards();renderBoard();renderMatrix();renderRecords();syncLabel();
- $('exitEngBtn').classList.toggle('hidden',!engineer)}
+function renderAll(){renderStaff();renderCards();renderBoard();renderMatrix();renderRecords();syncLabel()}
 
 /* ---------- 操作綁定 ---------- */
 document.querySelectorAll('nav button').forEach(btn=>btn.onclick=()=>{
@@ -504,12 +550,12 @@ $('zeroRestBtn').onclick=()=>{if(!requireStaff())return;const rep=reportedToday(
  if(!confirm('將其餘 '+miss.length+' 棟批次確認 0 死？'))return;
  miss.forEach(b=>record({type:'zero',date:$('date').value,staff:currentStaff(),stage:b.stage,barnId:b.id,barn:b.barn,head:0}));
  toast('已批次確認 '+miss.length+' 棟 0 死')};
-$('addStaffBtn').onclick=()=>openModal('新增人員',`<label>姓名</label><input id="mName">
- <p class="muted">新增後會同步到試算表「人員名單」分頁。</p>`,()=>{
+$('addStaffBtn').onclick=()=>{if(!isSupervisor())return toast('新增人員需主管權限');openModal('新增人員',`<label>姓名</label><input id="mName">
+ <p class="muted">新增後同步到試算表「人員名單」；帳號密碼仍須管理者在試算表填 account 並用 setPassword 設定。</p>`,()=>{
  const name=$('mName').value.trim();if(!name){toast('請輸入姓名');return false}
  if(!staffList().includes(name)){save(K.staff,[...staffList(),name])}
  localStorage.setItem(K.lastStaff,name);
- record({type:'staff_add',date:todayTW(),staff:name,stage:'',barnId:'',barn:'',head:0,payload:{name}});renderAll()});
+ record({type:'staff_add',date:todayTW(),staff:currentStaff(),stage:'',barnId:'',barn:'',head:0,payload:{name}});renderAll()})};
 $('newBarnBtn').onclick=()=>{if(!requireStaff())return;
  const empties=emptyBarnNames(stage);
  openModal('新入舍（'+(stage==='nursery'?'保育':'肉豬')+'）',`
@@ -535,25 +581,42 @@ $('saveGasBtn').onclick=()=>{localStorage.setItem(K.gas,$('gasUrl').value.trim()
 $('resetBtn').onclick=()=>{const q=queue().length;
  if(q&&!confirm('尚有 '+q+' 筆未上傳，清快取會遺失這些紀錄。確定仍要清除？'))return;
  [K.barns,K.logs,K.queue,K.red].forEach(k=>localStorage.removeItem(k));renderAll();pullCloud(false)};
-$('exitEngBtn').onclick=()=>{engineer=false;renderAll();toast('已退出工程模式')};
-
-/* 工程模式：連點標題 5 次，首次自行設定 PIN */
-async function pinHash(pin){try{const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('dafeng2:'+pin));
- return[...new Uint8Array(buf)].map(x=>x.toString(16).padStart(2,'0')).join('')}
- catch(e){let h=0;for(const c of pin)h=(h*31+c.charCodeAt(0))>>>0;return 'h'+h}}
-$('title').onclick=()=>{taps++;clearTimeout(tapTimer);tapTimer=setTimeout(()=>taps=0,1800);
- if(taps<5)return;taps=0;if(engineer)return toast('已在工程模式');
- const has=!!localStorage.getItem(K.pin);
- openModal(has?'輸入工程 PIN':'首次使用：設定工程 PIN',
-  `<label>${has?'PIN':'設定 PIN（至少 4 碼）'}</label><input type="password" id="mPin" inputmode="numeric">
-   ${has?'':'<label>再次輸入確認</label><input type="password" id="mPin2" inputmode="numeric">'}`,async()=>{
-   const pin=$('mPin').value.trim();
-   if(!has){if(pin.length<4||pin!==$('mPin2').value.trim()){toast('PIN 至少 4 碼且兩次需一致');return false}
-     localStorage.setItem(K.pin,await pinHash(pin));engineer=true;renderAll();toast('PIN 已設定，工程模式開啟');return}
-   if(await pinHash(pin)===localStorage.getItem(K.pin)){engineer=true;renderAll();toast('工程模式開啟')}
-   else toast('PIN 錯誤')})};
+/* ---------- 登入／登出 ---------- */
+function showLogin(msg){
+ $('loginView').classList.remove('hidden');
+ $('loginGasUrl').value=gasUrl();
+ $('loginMsg').textContent=msg||'';
+ syncLabel();
+}
+function hideLogin(){$('loginView').classList.add('hidden');$('loginPassword').value='';$('loginMsg').textContent=''}
+$('loginSaveGasBtn').onclick=()=>{localStorage.setItem(K.gas,$('loginGasUrl').value.trim());toast('後端網址已儲存')};
+$('loginBtn').onclick=async()=>{
+ const account=$('loginAccount').value.trim(),password=$('loginPassword').value;
+ if(!account||!password){$('loginMsg').textContent='請輸入帳號與密碼';return}
+ if(!navigator.onLine){$('loginMsg').textContent='目前離線，首次登入需要網路；已登入過的手機可離線繼續登錄。';return}
+ $('loginBtn').disabled=true;$('loginMsg').textContent='登入中…';
+ try{
+  const res=await fetch(gasUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+   body:JSON.stringify({action:'login',account,password})});
+  const data=await res.json();
+  if(data.status!=='ok'){$('loginMsg').textContent=data.message||'登入失敗，請確認帳號密碼與後端部署';return}
+  save(K.session,{token:data.token,account,name:data.name,role:data.role});
+  localStorage.setItem(K.lastStaff,data.name);
+  hideLogin();renderAll();toast('歡迎，'+data.name+'（'+data.role+'）');
+  await pullCloud(true);await flushQueue(true);renderAll();
+ }catch(e){$('loginMsg').textContent='連不上後端，請確認 GAS URL 已換成新版部署且網路正常。'}
+ finally{$('loginBtn').disabled=false}
+};
+$('loginPassword').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
+$('logoutBtn').onclick=async()=>{
+ const q=queue().length,u=session();
+ if(q&&!confirm('尚有 '+q+' 筆未上傳，登出後紀錄保留在手機，重新登入會繼續同步。確定登出？'))return;
+ if(u&&navigator.onLine){try{await fetch(gasUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+  body:JSON.stringify({action:'logout',token:u.token})})}catch(e){}}
+ localStorage.removeItem(K.session);renderAll();showLogin('已登出');
+};
 
 window.addEventListener('online',()=>flushQueue(true));
 window.addEventListener('offline',syncLabel);
-(function init(){$('date').value=todayTW();$('gasUrl').value=gasUrl();renderAll();pullCloud(true)})();
+(function init(){$('date').value=todayTW();$('gasUrl').value=gasUrl();renderAll();if(session())pullCloud(true);else showLogin()})();
 </script></body></html>
